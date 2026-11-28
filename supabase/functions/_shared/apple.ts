@@ -6,7 +6,8 @@ import {
   SignedDataVerifier,
   type JWSTransactionDecodedPayload,
 } from "npm:@apple/app-store-server-library@3.1.0";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { admin } from "./http.ts";
+export { admin, callerId, cors, json } from "./http.ts";
 
 export const BUNDLE_ID = Deno.env.get("APPLE_BUNDLE_ID") ?? "com.akioyamamoto.itsuka";
 const APP_APPLE_ID = Number(Deno.env.get("APPLE_APP_ID") ?? "6831889070");
@@ -50,20 +51,6 @@ export async function verifyNotification(signedPayload: string) {
   throw last ?? new Error("verify failed");
 }
 
-export function admin() {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false },
-  });
-}
-
-/** 呼び出した人（アプリでログイン中のユーザー）を確かめる */
-export async function callerId(req: Request): Promise<string | null> {
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-  const { data, error } = await admin().auth.getUser(token);
-  return error || !data.user ? null : data.user.id;
-}
-
 /** トランザクションから会員状態を決めて profiles に書く。書いた状態を返す */
 export async function applyTransaction(t: JWSTransactionDecodedPayload, userId: string) {
   const expires = t.expiresDate ? new Date(t.expiresDate) : null;
@@ -76,11 +63,3 @@ export async function applyTransaction(t: JWSTransactionDecodedPayload, userId: 
   if (error) throw error;
   return row;
 }
-
-export const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-export const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });

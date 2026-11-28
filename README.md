@@ -8,10 +8,10 @@ iOS アプリのときだけネイティブ機能に差し替える（`window.IT
 ```
 www/                 アプリと Web 版で共通
   index.html         画面と個人用の帳（帳の切り替えの土台もここ）
-  cloud.js           共有帳：ログイン・同期（未送信キュー）・招待・いつか帳プラス。アプリ＋Supabase設定ありのときだけ動く
+  cloud.js           共有帳：ログイン・同期（未送信キュー）・招待・いつか帳プラス・AI自動入力。アプリ＋Supabase設定ありのときだけ動く
   config.js          Supabase の接続先、商品ID、アフィリエイトID（秘密の値は入れない）
 web/                 Web 版だけのもの（sw.js, manifest.json, privacy.html, support.html, join.html）
-supabase/            共有帳のサーバー（migrations/0001_init.sql と Edge Functions）
+supabase/            共有帳とAI自動入力のサーバー（migrations/ と Edge Functions。analyze-input が画像認識・URL取得）
 docs/                共有帳・プラスを動かすための準備手順
 ios/App/             Capacitor が生成した Xcode プロジェクト（SPM）
 ios/ShareExtension/  共有シート受信（Swift）。Inbox.swift は本体にも含める

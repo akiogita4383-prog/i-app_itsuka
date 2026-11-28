@@ -28,7 +28,8 @@
 
     let api = null;            // index.html から渡される手綱
     let sb = null;             // Supabase クライアント（必要になってから読む）
-    let me = null;             // ログイン中のユーザーID
+    let me = null;             // ログイン中のユーザーID（匿名ログインもふくむ）
+    let anon = false;          // me が匿名ログイン（AI自動入力の枠の管理だけに使う）か
     let profile = null;        // { display_name, plan, plan_expires_at }
     let current = null;        // 開いている共有帳の id
     let channel = null;
@@ -50,13 +51,14 @@
         sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'itsuka-auth' },
         });
-        sb.auth.onAuthStateChange((_e, s) => { me = s && s.user ? s.user.id : null; });
+        sb.auth.onAuthStateChange((_e, s) => { setUser(s && s.user); });
       });
       return libP;
     }
+    function setUser(u) { me = u ? u.id : null; anon = !!(u && u.is_anonymous); }
     async function client() {
       await lib();
-      if (!me) { const { data } = await sb.auth.getSession(); me = data.session ? data.session.user.id : null; }
+      if (!me) { const { data } = await sb.auth.getSession(); setUser(data.session && data.session.user); }
       return sb;
     }
 
@@ -66,19 +68,33 @@
       if (window.crypto && crypto.subtle) return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
       return sha256js(s);
     }
-    async function signedIn() { await client(); return !!me; }
+    /** Sign in with Apple 済みか（匿名ログインは数えない） */
+    async function signedIn() { await client(); return !!me && !anon; }
 
     /** ログインしていなければ Sign in with Apple。初回は表示名を聞く。やめたら false */
     async function ensureSignedIn() {
       await client();
-      if (!me) {
+      if (!me || anon) {
         const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
         let r;
         try { r = await AppleSignIn.authorize({ nonce: await sha256(raw) }); }
         catch (e) { if (/cancel/i.test(String(e && (e.code || e.message)))) return false; throw e; }
-        const { data, error } = await sb.auth.signInWithIdToken({ provider: 'apple', token: r.identityToken, nonce: raw });
-        if (error) throw error;
-        me = data.user.id;
+        const cred = { provider: 'apple', token: r.identityToken, nonce: raw };
+        let data = null, error = null;
+        if (me && anon) {
+          // 匿名ログイン中なら、そのアカウントに Apple ID をつなぐ（AI自動入力の回数がそのまま引き継がれる）
+          ({ data, error } = await sb.auth.linkIdentity(cred));
+          if (error) console.warn('link failed, sign in instead', error);
+        }
+        if (!data || !data.user || error) {
+          // つなげない（その Apple ID がすでに別の端末で使われている など）ときは、そのアカウントに入って回数だけ引き継ぐ
+          ({ data, error } = await sb.auth.signInWithIdToken(cred));
+          if (error) throw error;
+          setUser(data.user);
+          await carryAi();
+        } else {
+          setUser({ ...data.user, is_anonymous: false });
+        }
         await refreshProfile();
         if (!profile || !profile.display_name) {
           const name = await api.askName(r.name || '');
@@ -105,7 +121,7 @@
     async function signOut() {
       await client();
       await sb.auth.signOut().catch(() => {});
-      me = null; profile = null;
+      setUser(null); profile = null;
       forgetShared();
     }
     async function deleteAccount() {
@@ -113,7 +129,7 @@
       const { error } = await sb.functions.invoke('delete-account', { body: {} });
       if (error) throw error;
       await sb.auth.signOut().catch(() => {});
-      me = null; profile = null;
+      setUser(null); profile = null;
       forgetShared();
     }
     function forgetShared() {
@@ -136,6 +152,7 @@
       const { error } = await sb.functions.invoke('verify-purchase', { body: { jws } });
       if (error) throw error;
       await refreshProfile();
+      refreshAiQuota().catch(() => {});   // プラスになると枠が無制限になる
     }
     async function purchase(id) {
       if (!(await ensureSignedIn())) return 'cancelled';
@@ -153,11 +170,70 @@
     // 更新や別の端末での購入はアプリの外で起きる。届いたら検証して反映する
     Store.addListener('transaction', ({ jws }) => { if (me) verify([jws]).then(() => api && api.refreshChrome()).catch(() => {}); });
 
+    /* ---------------- AI自動入力（画像認識・URL自動取得） ---------------- */
+    // 月の枠はサーバー（profiles.ai_usage_count）が持つ。端末には表示用の写しを置く。
+    // ログインしていない人は、初めて使うときに匿名ログインで端末用のアカウントを作る（Sign in with Apple は要らない）。
+    const K_AI = 'itsuka-ai-quota';
+    const aiQuota = () => {
+      const q = LS.get(K_AI, null);
+      if (!q) return null;
+      // 月が替わっていれば、サーバーに聞く前でも満タンとして扱う
+      if (q.reset_at && new Date(q.reset_at) <= new Date()) return { ...q, used: 0, remaining: q.limit, stale: true };
+      return q;
+    };
+    const setAiQuota = q => { if (q && typeof q.limit === 'number') LS.set(K_AI, q); if (api && api.aiChanged) api.aiChanged(); };
+    async function aiSession() {
+      await client();
+      if (!me) {
+        const { data, error } = await sb.auth.signInAnonymously();
+        if (error) {
+          console.warn('anonymous sign-in failed', error);
+          throw Object.assign(new Error('auth'), { code: /fetch|network/i.test(String(error.message)) ? 'network' : 'server' });
+        }
+        setUser(data.user);
+        await carryAi();
+      }
+    }
+    /** 前に使っていたアカウント（サインアウト・匿名→Apple ID）の今月の回数を引き継ぐ */
+    async function carryAi() {
+      const q = LS.get(K_AI, null);
+      if (!q || !q.used || !q.reset_at || new Date(q.reset_at) <= new Date()) return refreshAiQuota().catch(() => {});
+      const { data, error } = await sb.rpc('ai_carry', { used: q.used, period: q.reset_at });
+      if (!error) setAiQuota(data);
+    }
+    async function refreshAiQuota() {
+      await client();
+      if (!me) return aiQuota();
+      const { data, error } = await sb.rpc('ai_quota');
+      if (error) throw error;
+      setAiQuota(data);
+      return data;
+    }
+    /**
+     * 解析する。input は { kind:'image', image:<Base64> } か { kind:'url', url }。
+     * 成功：{ title, suggested_category, note, thumbnail_url }
+     * 失敗：Error（e.code が 'quota' なら枠切れ、'offline' なら通信なし）
+     */
+    async function analyze(input, categories) {
+      if (!net.connected) throw Object.assign(new Error('offline'), { code: 'offline' });
+      await aiSession();
+      const { data, error } = await sb.functions.invoke('analyze-input', { body: { ...input, categories } });
+      if (error) {
+        let body = null;
+        try { body = error.context && typeof error.context.json === 'function' ? await error.context.json() : null; } catch (e) {}
+        if (body && body.quota) setAiQuota(body.quota);
+        const code = (body && body.error) || (/fetch|network|Failed to send/i.test(String(error.message)) ? 'network' : 'server');
+        throw Object.assign(new Error((body && body.message) || 'うまくいきませんでした。もう一度お試しください'), { code });
+      }
+      if (data && data.quota) setAiQuota(data.quota);
+      return data;
+    }
+
     /* ---------------- 帳の一覧 ---------------- */
     const notebooks = () => LS.get(K_NBS, []);
     async function refreshNotebooks() {
       await client();
-      if (!me) return notebooks();
+      if (!me || anon) return notebooks();
       const { data, error } = await sb.rpc('notebook_summaries');
       if (error) throw error;
       LS.set(K_NBS, data || []);
@@ -530,6 +606,8 @@
     }
     /** アプリが前面に戻ったとき */
     async function resume() {
+      await client();
+      if (me) refreshAiQuota().catch(() => {});
       if (!(await signedIn())) return;
       refreshProfile().catch(() => {});
       await refreshNotebooks().catch(() => {});
@@ -563,6 +641,8 @@
       profile: () => profile, me: () => me, setDisplayName,
       // プラス
       isPlus, products, purchase, restore, manage,
+      // AI自動入力
+      analyze, aiQuota, refreshAiQuota,
       // 帳
       notebooks, refreshNotebooks, info, isOwner, createNotebook, renameNotebook, inviteLink, join, tokenOf,
       listMembers, members: () => members, decide, removeMember, leave, deleteNotebook,

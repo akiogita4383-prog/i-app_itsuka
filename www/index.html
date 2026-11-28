@@ -166,6 +166,21 @@ ul{list-style:none;margin:0;padding:0}
 .add svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
 .add:disabled{opacity:.3}
 
+/* AI自動入力 */
+.aiRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sheet .aiRow{margin:8px 0 0}
+.aiBtn{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 14px;min-height:36px;font-size:14px;font-weight:700;
+  color:var(--ink);background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 34%,var(--paper)),color-mix(in srgb,#9B7BE0 24%,var(--paper)))}
+.aiBtn:disabled{opacity:.4;filter:grayscale(1)}
+.aiLeft{font-size:12px;color:var(--sub)}
+.aiLeft.low{color:var(--danger);font-weight:700}
+.aiNote{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin:-2px 0 8px;min-width:0}
+.aiNote span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aiNote button{flex:none;border:0;background:none;color:var(--sub);font-size:15px;padding:2px 6px}
+.reading{background:linear-gradient(90deg,var(--field) 20%,color-mix(in srgb,var(--gold) 30%,var(--field)) 50%,var(--field) 80%)!important;
+  background-size:250% 100%!important;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+
 /* シート */
 .scrim{position:fixed;inset:0;background:rgba(30,22,12,.42);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .scrim.open{display:flex}
@@ -283,6 +298,8 @@ body.album .toast{bottom:40px}
 @keyframes fade{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast button{border:0;background:none;color:#F3C94B;font-weight:700;padding:4px 0;white-space:nowrap}
+.toast.wide{border-radius:16px;flex-wrap:wrap;justify-content:flex-end;row-gap:4px;width:max-content}
+.toast.wide span{white-space:normal}
 
 /* 写真の取り込み元（アプリのみ） */
 .pick{display:flex;flex-direction:column;gap:8px}
@@ -346,6 +363,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
       <span>写真を添付しました</span>
       <button id="pendingRm" type="button">取り消す</button>
     </div>
+    <div class="aiRow" id="aiRow" hidden>
+      <button class="aiBtn" id="aiBtn" type="button"><span aria-hidden="true">✨</span><span id="aiLabel">自動入力</span></button>
+      <span class="aiLeft" id="aiLeft"></span>
+    </div>
+    <div class="aiNote" id="aiNote" hidden>
+      <span id="aiNoteText"></span>
+      <button id="aiNoteRm" type="button" aria-label="自動入力した補足を外す">×</button>
+    </div>
     <form class="row" id="form" onsubmit="return false">
       <button class="icon" id="photoBtn" type="button" aria-label="写真を添付">
         <svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7l1.2-1.8h6.2L15.8 6h2.7A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg>
@@ -373,6 +398,10 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     <div class="urlrow">
       <input id="editUrl" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://">
       <a class="open" id="editOpen" target="_blank" rel="noopener" aria-disabled="true">開く</a>
+    </div>
+    <div class="aiRow" id="editAiRow" hidden>
+      <button class="aiBtn" id="editFetch" type="button"><span aria-hidden="true">✨</span>情報を取得</button>
+      <span class="aiLeft" id="editAiLeft"></span>
     </div>
     <label>写真（8枚まで）</label>
     <div class="shelf" id="editShelf"></div>
@@ -419,6 +448,12 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     <input id="addText" type="text">
     <label for="addUrl">URL</label>
     <input id="addUrl" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://">
+    <div class="aiRow" id="addAiRow" hidden>
+      <button class="aiBtn" id="addAi" type="button"><span aria-hidden="true">✨</span><span id="addAiLabel">自動入力</span></button>
+      <span class="aiLeft" id="addAiLeft"></span>
+    </div>
+    <label for="addNote">メモ</label>
+    <textarea id="addNote" placeholder="値段、住所、誰に聞いたか など"></textarea>
     <div id="addPhotos" hidden>
       <label>写真</label>
       <div class="shelf" id="addShelf"></div>
@@ -502,6 +537,10 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
         <button class="pill" id="setPlan" type="button"></button>
       </div>
     </div>
+    <div class="setRow" id="setAiRow" hidden>
+      <span class="lb">✨ 自動入力をすぐ実行<small>写真の添付・URLの貼り付け・共有での受け取りのときに、ボタンを押さなくても読み取ります</small><small id="setAiLeft"></small></span>
+      <button type="button" class="sw2" id="setAiAuto" aria-pressed="false" aria-label="自動入力をすぐ実行する"></button>
+    </div>
     <div class="setRow" id="setWifiRow" hidden>
       <span class="lb">写真の送信はWi-Fiのときだけ<small>共有帳の写真。モバイル通信では送らずに待ちます</small></span>
       <button type="button" class="sw2" id="setWifi" aria-pressed="false" aria-label="写真の送信をWi-Fiのときだけにする"></button>
@@ -530,8 +569,9 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="plusTitle">
     <button class="grab" type="button" aria-label="閉じる" data-close></button>
     <h2 id="plusTitle">いつか帳プラス</h2>
-    <p class="help" style="font-size:14px;color:var(--ink)">共有帳をつくって、家族や友だちと一緒に「いつか」を集められます。</p>
+    <p class="help" style="font-size:14px;color:var(--ink)">共有帳をつくって、家族や友だちと一緒に「いつか」を集められます。写真やURLからの自動入力も回数を気にせず使えます。</p>
     <ul class="perks">
+      <li>✨ 自動入力（写真・URLから）が無制限<small style="display:block;color:var(--sub);font-size:12px">無料では月10回まで</small></li>
       <li>共有帳を何冊でもつくれる</li>
       <li>メモ・写真・感想をメンバーで共有</li>
       <li>招待した人は無料で参加できる</li>
@@ -630,6 +670,23 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   <div class="drop" role="dialog" aria-modal="true" aria-label="帳を切り替える" id="nbDrop"></div>
 </div>
 
+<!-- AI自動入力の同意（初回だけ） -->
+<div class="scrim" id="aiOkScrim">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aiOkTitle">
+    <h2 id="aiOkTitle" style="margin-top:10px">✨ 自動入力について</h2>
+    <p class="help" style="font-size:14px;color:var(--ink)">写真やURLから、メモの本文・カテゴリ・補足を自動で入れます。入った内容は追加する前に直せます。</p>
+    <ul class="perks">
+      <li>読み取りのため、選んだ写真（縮小したもの）またはURLを、いつか帳のサーバーを通じて AI サービス（OpenAI）に送ります</li>
+      <li>送った写真やURLは、いつか帳のサーバーには保存しません。AI サービス側では、提供元の規約にもとづき不正利用の監視のために一定期間保持されることがあります</li>
+      <li>無料で月10回まで使えます（毎月1日にリセット）。手動入力と写真の添付はこれまでどおり無制限です</li>
+    </ul>
+    <div class="acts">
+      <button class="cancel" type="button" data-ai-ok="no">使わない</button>
+      <button class="save" type="button" data-ai-ok="yes">同意して使う</button>
+    </div>
+  </div>
+</div>
+
 <!-- 写真の取り込み元（アプリのみ） -->
 <div class="scrim" id="srcScrim">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="srcTitle">
@@ -657,6 +714,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
 <script>
 (() => {
   const KEY = 'itsuka-v1', K_NB = 'itsuka-current-nb', K_AFF = 'itsuka-affiliate', K_SEENPEND = 'itsuka-seen-pending';
+  const K_AI_AUTO = 'itsuka-ai-auto', K_AI_OK = 'itsuka-ai-consent';
   const COLORS = ['#F2545B','#F5934A','#3DBE7A','#3FA2EA','#F2C230','#9B7BE0','#EE7FB0','#2EC4B6','#A89A86'];
   const DEFAULT_CATS = [
     { id:'want',  name:'欲しい',   color:'#F2545B', hint:'なにが欲しい？' },
@@ -669,6 +727,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   const OLD_COLORS = { want:'#F3C94B', watch:'#7DB7F0', go:'#7FCB9B', eat:'#F29E7A', make:'#B79AE8' };
   const EN = { want:'WANT', watch:'WATCH', go:'GO', eat:'EAT', make:'MAKE' };
   const MAX_EDGE = 1400, JPEG_Q = 0.75, MAX_PHOTOS = 8;
+  const AI_EDGE = 1024, AI_Q = 0.8;   // AI に送る画像（長辺1024px）
   const CFG = window.ITSUKA_CONFIG || {};
   const $ = id => document.getElementById(id);
 
@@ -680,6 +739,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
         .reduce((o, n) => (o[n] = Cap.registerPlugin(n), o), {})
     : null;
   const Cloud = window.ItsukaCloud || null;     // 共有帳（設定があるアプリのときだけ）
+  const AI = !!Cloud;                           // AI自動入力も同じ条件
   const haptic = () => { if (NATIVE) P.Haptics.impact({ style:'LIGHT' }).catch(() => {}); };
   const hapticWarn = () => { if (NATIVE) P.Haptics.notification({ type:'WARNING' }).catch(() => {}); };
   const isCancel = err => /cancel/i.test(String(err && (err.message || err.code || err) || ''));
@@ -696,6 +756,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   let filter = 'all';
   let editingId = null, editCat = null, editPhotos = [], editDone = false, editRate = 0, lastAddedId = null;
   let pendingBlob = null, pendingUrl = null, newColor = COLORS[5], undoSnap = null, toastTimer = null;
+  let aiExtra = { url:'', note:'' };   // 入力バーで自動入力したときの URL と補足（追加するときにメモへ入れる）
+  let aiBusy = false, aiFilled = false, intakeFilled = false;   // 読み取り中 / 入力バー・受け取りで読み取り済み
   const shared = () => nb !== 'personal';
 
   const catOf = id => cats.find(c => c.id === id) || cats[0];
@@ -817,20 +879,21 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     }
   }
 
-  function shrink(file){
+  function shrink(file, edge, quality){
+    edge = edge || MAX_EDGE; quality = quality || JPEG_Q;
     return new Promise((res, rej) => {
       if (!file || (file.type && !file.type.startsWith('image/'))) return rej(new Error('not image'));
       const fr = new FileReader();
       fr.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const s = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
+          const s = Math.min(1, edge / Math.max(img.width, img.height));
           const cv = document.createElement('canvas');
           cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
           const g = cv.getContext('2d');
           g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
           g.drawImage(img, 0, 0, cv.width, cv.height);
-          cv.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', JPEG_Q);
+          cv.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', quality);
         };
         img.onerror = rej; img.src = fr.result;
       };
@@ -1044,12 +1107,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
                  created:Date.now(), doneAt:null, rating:0, review:'' };
     const u = urlIn(raw);
     if (u){ it.url = u; it.text = raw.replace(u,'').trim() || host(u); }
+    else if (aiExtra.url) it.url = aiExtra.url;
+    it.note = aiExtra.note || '';
     if (!it.text) it.text = '写真のメモ';
     if (pendingBlob){ try{ it.photos = [await stash(pendingBlob)]; }catch(e){} }
     items.push(it);
     if (!saveItems()){ items.pop(); return; }
     lastAddedId = it.id;
-    $('text').value = ''; clearPending();
+    $('text').value = ''; clearPending(); clearAiExtra();
     if (filter !== 'all' && filter !== addCat) filter = 'all';
     render(); $('text').focus();
   }
@@ -1057,13 +1122,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   function toast(msg, opt){
     opt = opt || {};
     $('toastMsg').textContent = msg;
+    $('toast').classList.toggle('wide', !!opt.wide);
     $('undoBtn').hidden = opt.undo === false;
     const a = $('toastAct');
     if (opt.act){ a.hidden = false; a.textContent = opt.act.label; a.onclick = () => { $('toast').classList.remove('show'); opt.act.fn(); }; }
     else { a.hidden = true; a.onclick = null; }
     $('toast').classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('toast').classList.remove('show'), opt.undo === false && !opt.act ? 3000 : 5000);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), opt.ms || (opt.undo === false && !opt.act ? 3000 : 5000));
   }
   const snapshot = () => { undoSnap = JSON.stringify({ nb, items, cats }); };
 
@@ -1072,6 +1138,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     if (pendingUrl){ URL.revokeObjectURL(pendingUrl); pendingUrl = null; }
     $('pending').hidden = true; $('photoBtn').classList.remove('on');
     $('fileAdd').value = ''; $('addBtn').disabled = !$('text').value.trim();
+    paintComposerAi();
   }
 
   /* ---------- 帳の切り替え ---------- */
@@ -1279,6 +1346,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     $('setAffRow').hidden = !affConfigured;
     $('setAff').setAttribute('aria-pressed', affOn() ? 'true' : 'false');
     $('setWifiRow').hidden = !Cloud;
+    $('setAiRow').hidden = !AI;
+    if (AI){ $('setAiAuto').setAttribute('aria-pressed', aiAuto() ? 'true' : 'false'); paintSetAi(); Cloud.refreshAiQuota().then(paintSetAi, () => {}); }
     if (Cloud) $('setWifi').setAttribute('aria-pressed', Cloud.wifiOnly() ? 'true' : 'false');
     $('setScrim').classList.add('open');
     const signed = Cloud ? await Cloud.signedIn().catch(() => false) : false;
@@ -1287,12 +1356,13 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
       const pf = (await Cloud.refreshProfile().catch(() => null)) || Cloud.profile() || {};
       $('setName').textContent = pf.display_name || '決める';
       const plus = Cloud.isPlus();
-      $('setPlanSub').textContent = plus ? `利用中（${pf.plan_expires_at ? new Date(pf.plan_expires_at).toLocaleDateString('ja-JP') + 'まで・自動更新' : '有効'}）` : '共有帳をつくれるようになります';
+      $('setPlanSub').textContent = plus ? `利用中（${pf.plan_expires_at ? new Date(pf.plan_expires_at).toLocaleDateString('ja-JP') + 'まで・自動更新' : '有効'}）` : '共有帳づくりと、自動入力の無制限';
       $('setPlan').textContent = plus ? '管理' : 'プランを見る';
     }
   }
   $('settingsBtn').addEventListener('click', openSettings);
   $('setAff').addEventListener('click', () => { store.set(K_AFF, !affOn()); $('setAff').setAttribute('aria-pressed', affOn() ? 'true' : 'false'); render(); });
+  $('setAiAuto').addEventListener('click', () => { store.set(K_AI_AUTO, !aiAuto()); $('setAiAuto').setAttribute('aria-pressed', aiAuto() ? 'true' : 'false'); });
   $('setWifi').addEventListener('click', () => { Cloud.setWifiOnly(!Cloud.wifiOnly()); $('setWifi').setAttribute('aria-pressed', Cloud.wifiOnly() ? 'true' : 'false'); });
   $('setName').addEventListener('click', () => guard(async () => {
     $('setScrim').classList.remove('open');
@@ -1320,7 +1390,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   }
   $('addShelf').addEventListener('click', e => {
     const b = e.target.closest('[data-act="drop"]'); if (!b) return;
-    intakeShots.splice(+b.closest('.slot').dataset.i, 1); paintIntakeShelf();
+    intakeShots.splice(+b.closest('.slot').dataset.i, 1); paintIntakeShelf(); paintIntakeAi();
   });
   function paintIntakeCats(){
     $('addCats').innerHTML = cats.map(c =>
@@ -1353,10 +1423,12 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     intakeCat = addCat; intakeShots = shots; intakeNote = lines.join('\n');
     $('addTitle').textContent = u ? '受け取ったページを追加' : shots.length ? '受け取った写真を追加' : '受け取ったメモを追加';
     $('addWhere').textContent = shared() ? `追加先：${(Cloud.info(nb) || {}).name || '共有帳'}` : '';
-    $('addText').value = t; $('addUrl').value = u;
+    $('addText').value = t; $('addUrl').value = u; $('addNote').value = intakeNote; intakeFilled = false;
     paintIntakeCats(); paintIntakeShelf();
     closeAll();
     $('addScrim').classList.add('open');
+    paintIntakeAi();
+    if (aiAuto() && intakeAiKind()) intakeAi();
     return true;
   }
 
@@ -1386,7 +1458,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     u = safeUrl(u);
     if (!t && !u && !intakeShots.length) return closeAll();
     const it = { id:newId(), cat:intakeCat || cats[0].id, text:t || (u ? host(u) : '写真のメモ'), url:u,
-                 note:intakeNote, photos:[], done:false, created:Date.now(), doneAt:null, rating:0, review:'' };
+                 note:$('addNote').value.trim(), photos:[], done:false, created:Date.now(), doneAt:null, rating:0, review:'' };
     for (const d of intakeShots){ try{ it.photos.push(await stash(toBlob(d))); }catch(e){} }
     intakeShots = []; intakeNote = '';
     items.push(it);
@@ -1462,7 +1534,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const canDel = !shared() || Cloud.canDelete(nb, it);
     $('delBtn').disabled = !canDel;
     $('moveBtn').hidden = !canDel || !otherNotebooks().length;
-    paintEditCats(); paintUrl(); paintShelf(); paintRecord();
+    paintEditCats(); paintUrl(); paintShelf(); paintRecord(); paintEditAi();
     $('editScrim').classList.add('open');
     $('editScrim').querySelector('.sheet').scrollTop = 0;
     if (focusRecord) setTimeout(() => { $('editReview').focus(); $('editReview').scrollIntoView({ block:'center' }); }, 120);
@@ -1561,6 +1633,188 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     renderCatRows(); renderSwatches(); render();
   }
 
+  /* ---------- AI自動入力（画像認識・URL自動取得） ---------- */
+  // 共有の設定（Supabase）があるアプリだけ。Web版と未設定のときはボタンを出さない
+  const aiAuto = () => AI && store.get(K_AI_AUTO, false);
+
+  // 「残り 7/10」。プラスは出さない。初めて使う前は無料枠を案内する
+  function paintAiLeft(el){
+    const q = Cloud.aiQuota();
+    let text = '', low = false;
+    if (!Cloud.online()) text = 'オフライン';
+    else if (!q) text = '無料で月10回';
+    else if (!q.plus){ text = `残り ${q.remaining}/${q.limit}`; low = q.remaining <= 3; }
+    el.textContent = text; el.classList.toggle('low', low); el.hidden = !text;
+  }
+  function paintSetAi(){
+    const q = Cloud.aiQuota();
+    $('setAiLeft').textContent = !q ? '無料で月10回まで（毎月1日リセット）'
+      : q.plus ? 'いつか帳プラス：無制限' : `今月の残り ${q.remaining}/${q.limit}回（毎月1日リセット）`;
+  }
+  function paintAllAi(){ if (!AI) return; paintComposerAi(); paintEditAi(); paintIntakeAi(); }
+
+  // 同意（初回だけ）。外部の AI に写真や URL を送る前に必ず聞く
+  let aiOkResolve = null;
+  function aiConsent(){
+    if (store.get(K_AI_OK, false)) return Promise.resolve(true);
+    $('aiOkScrim').classList.add('open');
+    return new Promise(res => { aiOkResolve = res; });
+  }
+  function endAiOk(ok){
+    $('aiOkScrim').classList.remove('open');
+    if (ok){ try{ store.set(K_AI_OK, true); }catch(e){} }
+    const r = aiOkResolve; aiOkResolve = null; if (r) r(ok);
+  }
+  $('aiOkScrim').addEventListener('click', e => {
+    const b = e.target.closest('[data-ai-ok]');
+    if (b) return endAiOk(b.dataset.aiOk === 'yes');
+    if (e.target === $('aiOkScrim')) endAiOk(false);
+  });
+
+  // 上限に達したときは遮らず、手動入力はできることを伝えてからプラスを案内する
+  function aiSpent(){
+    const q = Cloud.aiQuota();
+    toast(`今月の自動入力（${q ? q.limit : 10}回）を使い切りました。手動入力は引き続き使えます`,
+      { undo:false, wide:true, ms:7000, act:{ label:'プラスで無制限にする', fn:() => { closeAll(); openPlus(); } } });
+  }
+
+  /** 読み取る。field の欄に「読み取り中...」のきらめきを出す。成功したら結果、だめなら null */
+  async function runAi(input, field){
+    if (aiBusy) return null;
+    if (!Cloud.online()){ toast('オフラインのため自動入力は使えません。手動で入力できます', { undo:false }); return null; }
+    const q = Cloud.aiQuota();
+    if (q && !q.plus && !q.stale && q.remaining <= 0){ aiSpent(); return null; }
+    if (!(await aiConsent())) return null;
+    aiBusy = true;
+    const keep = { value:field.value, ph:field.placeholder };
+    field.value = ''; field.placeholder = '読み取り中...'; field.readOnly = true; field.classList.add('reading');
+    paintAllAi(); $('addBtn').disabled = true;
+    let r = null;
+    try{
+      const send = typeof input === 'function' ? await input() : input;
+      r = await Cloud.analyze(send, cats.map(c => c.name));
+      haptic();
+    }catch(e){
+      console.warn('ai', e);
+      if (e && e.code === 'quota') aiSpent();
+      else toast(e && (e.code === 'offline' || e.code === 'network') ? '通信できませんでした。手動で入力できます'
+        : e && e.code && e.code !== 'server' ? e.message : '読み取れませんでした。手動で入力できます', { undo:false });
+    }finally{
+      aiBusy = false;
+      field.classList.remove('reading'); field.readOnly = false; field.placeholder = keep.ph;
+      if (!r) field.value = keep.value;
+      $('addBtn').disabled = !$('text').value.trim() && !pendingBlob;
+      paintAllAi();
+    }
+    return r;
+  }
+  const catByName = name => name && cats.find(c => c.name === name);
+  const aiImage = async blob => (await dataUrl(await shrink(blob, AI_EDGE, AI_Q))).split(',')[1];
+
+  // og:image を端末で取りにいき、写真と同じ基準（長辺1400px・JPEG 0.75）に縮める。取れなければ null
+  async function fetchThumb(url){
+    if (!NATIVE || !safeUrl(url)) return null;
+    try{
+      const H = (window.capacitorExports && capacitorExports.CapacitorHttp) || (Cap.Plugins && Cap.Plugins.CapacitorHttp);
+      if (!H) return null;
+      const r = await H.get({ url, responseType:'blob', connectTimeout:8000, readTimeout:8000 });
+      if (!r || r.status >= 400 || typeof r.data !== 'string' || !r.data) return null;
+      const h = r.headers || {};
+      const type = String(h['Content-Type'] || h['content-type'] || 'image/jpeg').split(';')[0].trim();
+      if (!/^image\//i.test(type)) return null;
+      return await shrink(toBlob(`data:${type};base64,${r.data}`));
+    }catch(e){ return null; }
+  }
+
+  // 入力バー：写真を添付したとき・URL を書いたときにボタンを出す（URL があればサイト情報を優先）
+  function composerAiKind(){ return urlIn($('text').value) ? 'url' : pendingBlob ? 'image' : null; }
+  function paintComposerAi(){
+    if (!AI) return;
+    const k = aiFilled ? null : composerAiKind();
+    $('aiRow').hidden = !k && !$('text').classList.contains('reading');
+    if (k) $('aiLabel').textContent = k === 'url' ? 'サイト情報を取得' : '自動入力';
+    $('aiBtn').disabled = aiBusy || !Cloud.online();
+    paintAiLeft($('aiLeft'));
+    const bits = [aiExtra.url ? '🔗 ' + host(aiExtra.url) : '', aiExtra.note].filter(Boolean);
+    $('aiNote').hidden = !bits.length;
+    $('aiNoteText').textContent = bits.join('　');
+  }
+  function clearAiExtra(){ aiExtra = { url:'', note:'' }; aiFilled = false; paintComposerAi(); }
+  $('aiNoteRm').addEventListener('click', clearAiExtra);
+  $('aiBtn').addEventListener('click', () => composerAi());
+  async function composerAi(){
+    const kind = composerAiKind(); if (!kind) return;
+    const url = kind === 'url' ? urlIn($('text').value) : '';
+    const blob = pendingBlob;
+    const r = await runAi(kind === 'url' ? { kind, url } : async () => ({ kind, image: await aiImage(blob) }), $('text'));
+    if (!r) return;
+    $('text').value = r.title;
+    aiExtra = { url: url || aiExtra.url, note: r.note || '' };
+    aiFilled = true;   // 同じ内容をもう一度読み取らない（添付したサムネイルにもボタンを出さない）
+    const c = catByName(r.suggested_category); if (c) setAddCat(c.id);
+    $('addBtn').disabled = false;
+    paintComposerAi();
+    if (r.thumbnail_url && !pendingBlob){
+      const b = await fetchThumb(r.thumbnail_url);
+      if (b && !pendingBlob && $('text').value) setPending(b);
+    }
+  }
+
+  // 編集シート：URL 欄の「情報を取得」
+  function paintEditAi(){
+    if (!AI) return;
+    $('editAiRow').hidden = !$('editUrl').value.trim();
+    $('editFetch').disabled = aiBusy || !Cloud.online();
+    paintAiLeft($('editAiLeft'));
+  }
+  $('editFetch').addEventListener('click', async () => {
+    let v = $('editUrl').value.trim();
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    const u = safeUrl(v); if (!u) return toast('URLを入れてください', { undo:false });
+    const id = editingId;
+    const r = await runAi({ kind:'url', url:u }, $('editText'));
+    if (!r || editingId !== id) return;
+    $('editText').value = r.title;
+    const c = catByName(r.suggested_category); if (c){ editCat = c.id; paintEditCats(); paintUrl(); }
+    const note = $('editNote').value.trim();
+    if (r.note && !note.includes(r.note)) $('editNote').value = note ? note + '\n' + r.note : r.note;
+    if (r.thumbnail_url && editPhotos.length < MAX_PHOTOS){
+      const b = await fetchThumb(r.thumbnail_url);
+      if (b && editingId === id && editPhotos.length < MAX_PHOTOS){ try{ editPhotos.push(await stash(b)); paintShelf(); }catch(e){} }
+    }
+  });
+
+  // 共有シートで受け取ったとき（URL があればサイト情報、なければ1枚目の写真）
+  function intakeAiKind(){ return !AI ? null : $('addUrl').value.trim() ? 'url' : intakeShots.length ? 'image' : null; }
+  function paintIntakeAi(){
+    if (!AI) return;
+    const k = intakeFilled ? null : intakeAiKind();
+    $('addAiRow').hidden = !k && !$('addText').classList.contains('reading');
+    if (!k) return;
+    $('addAiLabel').textContent = k === 'url' ? 'サイト情報を取得' : '自動入力';
+    $('addAi').disabled = aiBusy || !Cloud.online();
+    paintAiLeft($('addAiLeft'));
+  }
+  $('addUrl').addEventListener('input', () => { intakeFilled = false; paintIntakeAi(); });
+  $('addAi').addEventListener('click', () => intakeAi());
+  async function intakeAi(){
+    const kind = intakeAiKind(); if (!kind) return;
+    let u = $('addUrl').value.trim();
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    const shot = intakeShots[0];
+    const r = await runAi(kind === 'url' ? { kind, url: safeUrl(u) } : async () => ({ kind, image: await aiImage(toBlob(shot)) }), $('addText'));
+    if (!r || !$('addScrim').classList.contains('open')) return;
+    intakeFilled = true;
+    $('addText').value = r.title;
+    const c = catByName(r.suggested_category); if (c){ intakeCat = c.id; paintIntakeCats(); }
+    const note = $('addNote').value.trim();
+    if (r.note && !note.includes(r.note)) $('addNote').value = note ? note + '\n' + r.note : r.note;
+    if (r.thumbnail_url && !intakeShots.length){
+      const b = await fetchThumb(r.thumbnail_url);
+      if (b && $('addScrim').classList.contains('open') && !intakeShots.length){ intakeShots.push(await dataUrl(b)); paintIntakeShelf(); }
+    }
+  }
+
   /* ---------- 写真の取り込み（アプリはネイティブのカメラと写真ピッカー） ---------- */
   let srcResolve = null;
   function askSource(multi){
@@ -1609,19 +1863,26 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     pendingUrl = URL.createObjectURL(pendingBlob);
     $('pendingImg').src = pendingUrl; $('pending').hidden = false;
     $('photoBtn').classList.add('on'); $('addBtn').disabled = false;
+    paintComposerAi();
   }
 
   /* ---------- イベント ---------- */
-  $('text').addEventListener('input', e => $('addBtn').disabled = !e.target.value.trim() && !pendingBlob);
+  $('text').addEventListener('input', e => {
+    $('addBtn').disabled = !e.target.value.trim() && !pendingBlob;
+    if (aiFilled && urlIn(e.target.value)) aiFilled = false;   // 新しい URL を書いたらまた読み取れる
+    paintComposerAi();
+  });
+  // URL を貼り付けたとき（設定で「すぐ実行」がオンなら読み取る。オフならボタンを出すだけ）
+  $('text').addEventListener('paste', () => setTimeout(() => { if (aiAuto() && urlIn($('text').value)) composerAi(); }, 0));
   $('form').addEventListener('submit', add);
   $('photoBtn').addEventListener('click', async () => {
     if (!NATIVE) return $('fileAdd').click();
     const [b] = await pickPhotos(1);
-    if (b) setPending(b);
+    if (b){ aiFilled = false; setPending(b); if (aiAuto()) composerAi(); }
   });
   $('fileAdd').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    try{ setPending(await shrink(f)); }
+    try{ aiFilled = false; setPending(await shrink(f)); if (aiAuto()) composerAi(); }
     catch(err){ toast('この画像は読み込めませんでした', { undo:false }); }
   });
   $('pendingRm').addEventListener('click', clearPending);
@@ -1680,7 +1941,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   });
 
   $('editCats').addEventListener('click', e => { const b = e.target.closest('.cat'); if (b){ editCat = b.dataset.c; paintEditCats(); paintUrl(); } });
-  $('editUrl').addEventListener('input', paintUrl);
+  $('editUrl').addEventListener('input', () => { paintUrl(); paintEditAi(); });
   $('editShelf').addEventListener('click', async e => {
     const el = e.target.closest('[data-act], #addImg'); if (!el) return;
     if (el.id === 'addImg'){
@@ -1813,10 +2074,11 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     document.querySelectorAll('.scrim').forEach(s => { if (s.id !== 'nameScrim') s.classList.remove('open'); });
     editingId = null;
     if (srcResolve) endSource(null);
+    if (aiOkResolve) endAiOk(false);
   }
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   document.querySelectorAll('.scrim').forEach(s => {
-    if (s.id === 'srcScrim' || s.id === 'viewScrim' || s.id === 'nameScrim') return;
+    if (s.id === 'srcScrim' || s.id === 'viewScrim' || s.id === 'nameScrim' || s.id === 'aiOkScrim') return;
     s.addEventListener('click', e => { if (e.target === s) closeAll(); });
   });
   // 写真ビューアはどこをタップしても閉じる。下の編集シートは閉じない
@@ -1946,7 +2208,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
         normalize(); render();
       },
       refreshChrome(){ renderHeader(); },
-      syncChanged(){ renderHeader(); },
+      syncChanged(){ renderHeader(); paintAllAi(); },
+      aiChanged(){ paintAllAi(); },
     });
     if (shared()) Cloud.open(nb);
   }
