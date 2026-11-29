@@ -7,3 +7,6 @@ ios/App/App/config.xml
 ios/App/build/
 ios/DerivedData/
 xcuserdata/
+
+# Supabase CLI の作業ファイル
+supabase/.temp/
