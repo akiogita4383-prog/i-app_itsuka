@@ -80,12 +80,15 @@ h1{font-size:28px;font-weight:700;margin:0;letter-spacing:.02em;white-space:nowr
 
 /* カテゴリタブ */
 .tabs{margin-bottom:14px;padding-top:10px;padding-bottom:10px}
-.tab{flex:none;position:relative;min-width:66px;min-height:54px;border:0;border-radius:14px;padding:8px 12px;text-align:center;
+/* 大きさは固定（カテゴリ名の長さや件数で変わらない）。em なので端末の文字サイズには追従する */
+.tab{flex:none;position:relative;box-sizing:border-box;width:5.4em;height:3.85em;font-size:14px;border:0;border-radius:14px;padding:6px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
   color:var(--fg,#fff);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff),var(--c));
   box-shadow:0 3px 8px color-mix(in srgb,var(--c) 35%,transparent);transition:transform .15s,box-shadow .15s}
 .tab .en{display:block;font-size:13px;font-weight:700;letter-spacing:.05em;line-height:1.25}
-.tab .ja{display:block;font-size:11px;line-height:1.3;opacity:.92;white-space:nowrap}
-.tab .solo{display:block;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;padding:6px 0}
+.tab .ja{display:block;max-width:100%;font-size:11px;line-height:1.3;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .solo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%;overflow:hidden;
+  font-size:13px;font-weight:700;line-height:1.25;word-break:break-all}
 .tab .n{position:absolute;top:-7px;right:-6px;min-width:21px;height:21px;border-radius:11px;padding:0 6px;background:var(--paper);
   color:var(--ink);font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .tab[aria-pressed="true"]{transform:translateY(-3px);box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--c),0 8px 16px color-mix(in srgb,var(--c) 40%,transparent)}

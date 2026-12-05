@@ -48,7 +48,9 @@
         s.src = 'vendor/supabase.js'; s.onload = res; s.onerror = rej;
         document.head.appendChild(s);
       }).then(() => {
-        sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+        // Project URL に /rest/v1/ などが付いていても動くよう、ドメインまでにそろえる
+        const base = String(CFG.supabaseUrl).trim().replace(/\/(rest|auth|functions|storage)\/v1\/?.*$/, '').replace(/\/+$/, '');
+        sb = window.supabase.createClient(base, CFG.supabaseAnonKey, {
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'itsuka-auth' },
         });
         sb.auth.onAuthStateChange((_e, s) => { setUser(s && s.user); });

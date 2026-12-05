@@ -2,7 +2,7 @@
 // supabaseUrl / supabaseAnonKey が空のあいだは共有帳の機能は出ず、個人用の帳だけで動く。
 window.ITSUKA_CONFIG = {
   // Supabase の Project URL と Publishable key（公開用。アプリに入れてよい値）
-  supabaseUrl: 'https://nldqluztiwrlfgkwcrtj.supabase.co/rest/v1/',
+  supabaseUrl: 'https://nldqluztiwrlfgkwcrtj.supabase.co',   // 末尾に /rest/v1/ などを付けない
   supabaseAnonKey: 'sb_publishable_oQFwLi9RpOoq9MyNYDWlwA_rCu50dVj',
 
   // 招待リンクの受け口（web/join.html を GitHub Pages に置いた場所）
