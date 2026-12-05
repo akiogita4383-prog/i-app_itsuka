@@ -26,6 +26,7 @@
 		CCBFEF3A3ADB1208CC5FAE4D /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7157C095E5C3BAEA28250300 /* ShareViewController.swift */; };
 		D6AB992E0E8F26742F982EDB /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 99C278B4A5A55ED276E13084 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EBFA727C0BCA4AA3A5F85348 /* StorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB12E50948A91479645E3FD /* StorePlugin.swift */; };
+		5A11C0DE5A11C0DE00000001 /* SmartPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE5A11C0DE00000002 /* SmartPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -76,6 +77,7 @@
 		BE0D24729FD27C679366CAE2 /* Inbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
 		CE9E76A16347988AE6AF9310 /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		FAB12E50948A91479645E3FD /* StorePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StorePlugin.swift; sourceTree = "<group>"; };
+		5A11C0DE5A11C0DE00000002 /* SmartPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmartPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,6 +138,7 @@
 				2F5A0D83B73CB5276DB8E8E2 /* PrivacyInfo.xcprivacy */,
 				4AB896D44CAE229E9FF43B98 /* AppleSignInPlugin.swift */,
 				FAB12E50948A91479645E3FD /* StorePlugin.swift */,
+				5A11C0DE5A11C0DE00000002 /* SmartPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -284,6 +287,7 @@
 				2FDF65512BE590591C53D58A /* Inbox.swift in Sources */,
 				88A0E75D85154D76B6924CAA /* AppleSignInPlugin.swift in Sources */,
 				EBFA727C0BCA4AA3A5F85348 /* StorePlugin.swift in Sources */,
+				5A11C0DE5A11C0DE00000001 /* SmartPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

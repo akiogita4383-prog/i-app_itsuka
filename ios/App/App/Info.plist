@@ -39,6 +39,10 @@
 	<string>$(APP_GROUP_ID)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>メモした「行きたい」場所の近くに来たときにお知らせするために使います。位置や移動の記録は端末の外に送らず、保存もしません。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>アプリを閉じていても、メモした「行きたい」場所の近く（500m以内）を通ったときだけそっとお知らせします。位置や移動の記録は端末の外に送らず、保存もしません。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>メモに添える写真をその場で撮影するために使います。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

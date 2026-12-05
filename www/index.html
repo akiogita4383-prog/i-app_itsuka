@@ -156,6 +156,21 @@ ul{list-style:none;margin:0;padding:0}
 .cat{flex:none;border:0;border-radius:999px;padding:7px 14px;font-size:14px;font-weight:500;background:var(--field);white-space:nowrap;min-height:36px}
 .cat[aria-pressed="true"]{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff),var(--c));color:var(--fg,#fff);font-weight:700}
 .cat.plus{background:none;border:2px dashed var(--line);color:var(--sub);padding:5px 12px}
+/* スマート通知（いつか帳プラス） */
+.smartBox{display:grid;gap:8px;margin-top:12px}
+.smartRow{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:10px 12px}
+.smartRow .ic{flex:none;font-size:18px}
+.smartRow .lb{flex:1;font-size:14px;font-weight:600;line-height:1.35}
+.smartRow .lb small{display:block;font-size:11px;font-weight:500;color:var(--sub)}
+.plusHint{margin:6px 0 0}
+.plusHint button{border:0;background:none;color:var(--linkc);font-size:12px;padding:2px 0;text-align:left}
+.prevCard{background:var(--field);border-radius:14px;padding:14px;font-size:14px;line-height:1.65;margin:8px 0 14px}
+.prevCard b{display:block;font-size:15px;margin-bottom:2px}
+.prevChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.prevChips span{background:var(--paper);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+/* 受け取りシートの追加先（帳） */
+.nbPick .cat{--c:var(--ink);--fg:var(--paper)}
+.pickLabel{font-size:12px;color:var(--sub);margin:2px 0 -2px}
 .pending{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--sub)}
 .pending img{width:40px;height:40px;border-radius:8px;object-fit:cover}
 .pending button{border:0;background:none;color:var(--danger);font-size:13px;margin-left:auto}
@@ -410,6 +425,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     <div class="shelf" id="editShelf"></div>
     <label for="editNote">メモ</label>
     <textarea id="editNote" placeholder="値段、配信サービス、住所、材料、誰に聞いたか など"></textarea>
+    <p class="plusHint" id="editPlusHint" hidden><button type="button" data-plus-preview>✨ プラスなら最寄り駅・営業時間・GoogleマップURLも自動抽出</button></p>
+    <div class="smartBox" id="editSmart" hidden></div>
 
     <div class="doneRow">
       <span>やった！</span>
@@ -445,7 +462,11 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addTitle">
     <button class="grab" type="button" aria-label="やめる" data-close></button>
     <h2 id="addTitle">受け取ったページを追加</h2>
-    <p class="byline" id="addWhere"></p>
+    <div id="addNbWrap" hidden>
+      <p class="pickLabel">追加先</p>
+      <div class="scroller nbPick" id="addNbs" role="group" aria-label="追加先の帳"></div>
+      <p class="pickLabel">カテゴリ</p>
+    </div>
     <div class="scroller" id="addCats"></div>
     <label for="addText">内容</label>
     <input id="addText" type="text">
@@ -457,6 +478,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     </div>
     <label for="addNote">メモ</label>
     <textarea id="addNote" placeholder="値段、住所、誰に聞いたか など"></textarea>
+    <p class="plusHint" id="addPlusHint" hidden><button type="button" data-plus-preview>✨ プラスなら最寄り駅・営業時間・GoogleマップURLも自動抽出</button></p>
     <div id="addPhotos" hidden>
       <label>写真</label>
       <div class="shelf" id="addShelf"></div>
@@ -574,7 +596,9 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     <h2 id="plusTitle">いつか帳プラス</h2>
     <p class="help" style="font-size:14px;color:var(--ink)">共有帳をつくって、家族や友だちと一緒に「いつか」を集められます。写真やURLからの自動入力も回数を気にせず使えます。</p>
     <ul class="perks">
-      <li>✨ 自動入力（写真・URLから）が無制限<small style="display:block;color:var(--sub);font-size:12px">無料では月10回まで</small></li>
+      <li>✨ 自動入力（写真・URLから）が無制限<small style="display:block;color:var(--sub);font-size:12px">無料では月10回まで。プラスは最寄り駅・営業時間・地図リンクまで自動で整理</small></li>
+      <li>📍 行きたい場所の近くに来たらお知らせ</li>
+      <li>🏷 欲しいものの値下がり・🎬 観たい作品の公開日をお知らせ</li>
       <li>共有帳を何冊でもつくれる</li>
       <li>メモ・写真・感想をメンバーで共有</li>
       <li>招待した人は無料で参加できる</li>
@@ -584,6 +608,41 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     <button class="linkBtn" id="plusRestore" type="button">購入を復元</button>
     <p class="fine">お支払いは購入の確定時に Apple ID に請求されます。サブスクリプションは、期間終了の24時間前までに解約しない限り自動で更新されます。解約は「設定」アプリ → 自分の名前 →「サブスクリプション」からできます。<br>
       <a id="plusTerms" target="_blank" rel="noopener">利用規約</a>　<a id="plusPrivacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
+  </div>
+</div>
+
+<!-- いつか帳プラスのプレビュー（無料の人がスマート通知や高精度抽出に触れたとき） -->
+<div class="scrim" id="plusPrevScrim">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="plusPrevTitle">
+    <button class="grab" type="button" aria-label="閉じる" data-close></button>
+    <h2 id="plusPrevTitle">いつか帳プラスなら</h2>
+    <p class="help">スクショやURLから、行くときに必要な情報まで自動でまとめます。メモした「いつか」を、近くに来たときや値下がりしたときにお知らせします。</p>
+    <div class="prevCard" aria-label="自動入力の例">
+      <b>🍰 〇〇カフェ（新宿）</b>
+      季節のフルーツパフェが人気のカフェ<br>
+      ・最寄り：新宿駅 西口徒歩5分<br>
+      ・営業時間：11:00〜20:00（水曜定休）<br>
+      ・予算：1,000〜2,000円<br>
+      ・地図：Googleマップで開く
+      <div class="prevChips"><span>📍 近くに来たら通知</span><span>🏷 値下がり通知</span><span>🎬 公開日の通知</span></div>
+    </div>
+    <div class="acts">
+      <button class="cancel" data-close>あとで</button>
+      <button class="save" id="plusPrevGo">プラスを見る</button>
+    </div>
+  </div>
+</div>
+
+<!-- 位置情報を使う前の説明（iOS の許可ダイアログの前に出す） -->
+<div class="scrim" id="locAskScrim">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="locAskTitle">
+    <h2 id="locAskTitle">📍 近くに来たら通知</h2>
+    <p class="help" style="font-size:14px;color:var(--ink)">お店の近くを通ったときだけそっとお知らせします。移動履歴は保存されません。</p>
+    <p class="help">位置の判定はこのiPhoneの中だけで行い、どこにも送りません。アプリを閉じていても知らせるため、次の画面で「常に許可」を選んでください。</p>
+    <div class="acts">
+      <button class="cancel" id="locAskNo">やめる</button>
+      <button class="save" id="locAskYes">続ける</button>
+    </div>
   </div>
 </div>
 
@@ -759,7 +818,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   let filter = 'all';
   let editingId = null, editCat = null, editPhotos = [], editDone = false, editRate = 0, lastAddedId = null;
   let pendingBlob = null, pendingUrl = null, newColor = COLORS[5], undoSnap = null, toastTimer = null;
-  let aiExtra = { url:'', note:'' };   // 入力バーで自動入力したときの URL と補足（追加するときにメモへ入れる）
+  let aiExtra = { url:'', note:'', smart:null };   // 入力バーで自動入力したときの URL と補足（追加するときにメモへ入れる）
   let aiBusy = false, aiFilled = false, intakeFilled = false;   // 読み取り中 / 入力バー・受け取りで読み取り済み
   const shared = () => nb !== 'personal';
 
@@ -915,6 +974,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
 
   /* ---------- 保存（帳ごとに行き先が変わる） ---------- */
   function saveItems(){
+    setTimeout(() => scheduleSmartSync());   // 通知の予約をメモに合わせる（起動中に呼ばれても大丈夫なよう後回し）
     if (shared()){ Cloud.save(nb, items, cats); return true; }
     try{ store.set(KEY, items); return true; }
     catch(e){ toast('保存できませんでした。書き出してから整理してください', { undo:false }); return false; }
@@ -1112,6 +1172,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     if (u){ it.url = u; it.text = raw.replace(u,'').trim() || host(u); }
     else if (aiExtra.url) it.url = aiExtra.url;
     it.note = aiExtra.note || '';
+    applySmart(it, aiExtra.smart);
     if (!it.text) it.text = '写真のメモ';
     if (pendingBlob){ try{ it.photos = [await stash(pendingBlob)]; }catch(e){} }
     items.push(it);
@@ -1147,10 +1208,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   /* ---------- 帳の切り替え ---------- */
   function switchNotebook(id){
     if (id === nb){ closeAll(); return; }
+    closeAll(); setNotebook(id); window.scrollTo(0, 0);
+  }
+  // 帳を切り替える（シートは閉じない。受け取りシートの追加先の切り替えでも使う）
+  function setNotebook(id){
     nb = id; store.set(K_NB, id);
     undoSnap = null; filter = 'all'; view = 'list'; $('q').value = ''; showSearch(false);
     urlCache.clear();
-    loadData(); closeAll(); render(); window.scrollTo(0, 0);
+    loadData(); render();
     if (Cloud){ if (shared()) Cloud.open(nb); else Cloud.close(); }
   }
   function nbRowHTML(n){
@@ -1423,16 +1488,40 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const want = (p.get('cat') || '').trim();
     const c = cats.find(x => x.id === want || x.name === want);
     if (c) addCat = c.id;
-    intakeCat = addCat; intakeShots = shots; intakeNote = lines.join('\n');
+    intakeCat = addCat; intakeShots = shots; intakeNote = lines.join('\n'); intakeSmart = null; $('addPlusHint').hidden = true;
     $('addTitle').textContent = u ? '受け取ったページを追加' : shots.length ? '受け取った写真を追加' : '受け取ったメモを追加';
-    $('addWhere').textContent = shared() ? `追加先：${(Cloud.info(nb) || {}).name || '共有帳'}` : '';
     $('addText').value = t; $('addUrl').value = u; $('addNote').value = intakeNote; intakeFilled = false;
     paintIntakeCats(); paintIntakeShelf();
     closeAll();
+    intakeHome = nb; paintIntakeNbs();
     $('addScrim').classList.add('open');
     paintIntakeAi();
     if (aiAuto() && intakeAiKind()) intakeAi();
     return true;
+  }
+
+  // 追加先の帳。選ぶと下の帳もその帳に切り替わり（カテゴリもその帳のものになる）、やめたら元の帳に戻す
+  let intakeHome = null, intakeSmart = null;
+  const intakeNotebooks = () => !Cloud ? [] :
+    [{ id:'personal', name:'個人用の帳' }, ...Cloud.notebooks().filter(n => n.status === 'active')];
+  function paintIntakeNbs(){
+    const list = intakeNotebooks();
+    $('addNbWrap').hidden = list.length < 2;
+    $('addNbs').innerHTML = list.map(n =>
+      `<button type="button" class="cat" data-nb="${esc(n.id)}" aria-pressed="${n.id === nb}">${n.id === 'personal' ? '📒' : '👥'} ${esc(n.name)}</button>`).join('');
+  }
+  $('addNbs').addEventListener('click', e => {
+    const b = e.target.closest('[data-nb]'); if (!b || b.dataset.nb === nb) return;
+    const keep = (cats.find(c => c.id === intakeCat) || {}).name;
+    setNotebook(b.dataset.nb);
+    intakeCat = (cats.find(c => c.name === keep) || cats.find(c => c.id === addCat) || cats[0]).id;
+    paintIntakeNbs(); paintIntakeCats();
+  });
+  // 共有帳の中身が届いてカテゴリが変わったとき（受け取りシートを開いたまま）
+  function refreshIntakeCats(){
+    if (!$('addScrim').classList.contains('open')) return;
+    if (!cats.some(c => c.id === intakeCat)) intakeCat = (cats.find(c => c.id === addCat) || cats[0]).id;
+    paintIntakeCats();
   }
 
   // アプリ：共有シートから届いたものを、起動時と復帰時に読む。シートを開いてから破棄する
@@ -1463,7 +1552,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const it = { id:newId(), cat:intakeCat || cats[0].id, text:t || (u ? host(u) : '写真のメモ'), url:u,
                  note:$('addNote').value.trim(), photos:[], done:false, created:Date.now(), doneAt:null, rating:0, review:'' };
     for (const d of intakeShots){ try{ it.photos.push(await stash(toBlob(d))); }catch(e){} }
-    intakeShots = []; intakeNote = '';
+    applySmart(it, intakeSmart); intakeSmart = null;
+    intakeShots = []; intakeNote = ''; intakeHome = null;
     items.push(it);
     if (!saveItems()){ items.pop(); return; }
     lastAddedId = it.id; view = 'list'; filter = 'all'; setAddCat(it.cat);
@@ -1521,6 +1611,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const it = items.find(x => x.id === id); if (!it) return;
     editingId = id; editCat = it.cat; editPhotos = it.photos.slice();
     editDone = !!it.done; editRate = it.rating || 0;
+    editSmart = { geo: it.geo ? { ...it.geo } : null, tracking: it.tracking ? { ...it.tracking } : null };
+    $('editPlusHint').hidden = true;
     $('editText').value = it.text;
     $('editUrl').value = it.url || '';
     $('editNote').value = it.note || '';
@@ -1537,7 +1629,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const canDel = !shared() || Cloud.canDelete(nb, it);
     $('delBtn').disabled = !canDel;
     $('moveBtn').hidden = !canDel || !otherNotebooks().length;
-    paintEditCats(); paintUrl(); paintShelf(); paintRecord(); paintEditAi();
+    paintEditCats(); paintUrl(); paintShelf(); paintRecord(); paintEditAi(); paintEditSmart();
     $('editScrim').classList.add('open');
     $('editScrim').querySelector('.sheet').scrollTop = 0;
     if (focusRecord) setTimeout(() => { $('editReview').focus(); $('editReview').scrollIntoView({ block:'center' }); }, 120);
@@ -1545,6 +1637,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   function paintEditCats(){
     $('editCats').innerHTML = cats.map(c =>
       `<button class="cat" ${cc(c)} data-c="${esc(c.id)}" aria-pressed="${editCat===c.id}">${esc(c.name)}</button>`).join('');
+    paintEditSmart();
   }
   function paintUrl(){
     let v = $('editUrl').value.trim();
@@ -1742,7 +1835,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     $('aiNote').hidden = !bits.length;
     $('aiNoteText').textContent = bits.join('　');
   }
-  function clearAiExtra(){ aiExtra = { url:'', note:'' }; aiFilled = false; paintComposerAi(); }
+  function clearAiExtra(){ aiExtra = { url:'', note:'', smart:null }; aiFilled = false; paintComposerAi(); }
   $('aiNoteRm').addEventListener('click', clearAiExtra);
   $('aiBtn').addEventListener('click', () => composerAi());
   async function composerAi(){
@@ -1752,7 +1845,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const r = await runAi(kind === 'url' ? { kind, url } : async () => ({ kind, image: await aiImage(blob) }), $('text'));
     if (!r) return;
     $('text').value = r.title;
-    aiExtra = { url: url || aiExtra.url, note: r.note || '' };
+    aiExtra = { url: url || aiExtra.url, note: r.note || '', smart: smartFrom(r) };
     aiFilled = true;   // 同じ内容をもう一度読み取らない（添付したサムネイルにもボタンを出さない）
     const c = catByName(r.suggested_category); if (c) setAddCat(c.id);
     $('addBtn').disabled = false;
@@ -1781,6 +1874,10 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     const c = catByName(r.suggested_category); if (c){ editCat = c.id; paintEditCats(); paintUrl(); }
     const note = $('editNote').value.trim();
     if (r.note && !note.includes(r.note)) $('editNote').value = note ? note + '\n' + r.note : r.note;
+    const sm = smartFrom(r);
+    if (sm.geo && !(editSmart.geo && editSmart.geo.lat != null)) editSmart.geo = sm.geo;
+    if (sm.tracking) editSmart.tracking = sm.tracking;
+    $('editPlusHint').hidden = !r.plus_more; paintEditSmart();
     if (r.thumbnail_url && editPhotos.length < MAX_PHOTOS){
       const b = await fetchThumb(r.thumbnail_url);
       if (b && editingId === id && editPhotos.length < MAX_PHOTOS){ try{ editPhotos.push(await stash(b)); paintShelf(); }catch(e){} }
@@ -1809,6 +1906,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     if (!r || !$('addScrim').classList.contains('open')) return;
     intakeFilled = true;
     $('addText').value = r.title;
+    intakeSmart = smartFrom(r); $('addPlusHint').hidden = !r.plus_more;
     const c = catByName(r.suggested_category); if (c){ intakeCat = c.id; paintIntakeCats(); }
     const note = $('addNote').value.trim();
     if (r.note && !note.includes(r.note)) $('addNote').value = note ? note + '\n' + r.note : r.note;
@@ -1997,6 +2095,9 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     if (editDone && !it.done) it.doneAt = Date.now();
     if (!editDone) it.doneAt = null;
     it.done = editDone;
+    it.geo = editSmart.geo || null; it.tracking = editSmart.tracking || null;
+    if (!it.geo) delete it.geo;
+    if (!it.tracking) delete it.tracking;
     if (!saveItems()){ Object.assign(it, JSON.parse(before)); return null; }
     // 個人用の帳は写真の本体も消す（共有帳はサーバー側で外し、端末のコピーは残す）
     if (!shared()) dropped.forEach(p => { dropPhoto(p).catch(()=>{}); });
@@ -2074,10 +2175,17 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   });
 
   function closeAll(){
+    // 受け取りシートで追加先を変えたままやめたときは、元の帳に戻す
+    if (intakeHome && $('addScrim').classList.contains('open')){
+      const home = intakeHome; intakeHome = null;
+      if (home !== nb && intakeNotebooks().some(n => n.id === home)) setNotebook(home);
+    }
+    intakeHome = null;
     document.querySelectorAll('.scrim').forEach(s => { if (s.id !== 'nameScrim') s.classList.remove('open'); });
     editingId = null;
     if (srcResolve) endSource(null);
     if (aiOkResolve) endAiOk(false);
+    if (locResolve) endLocAsk(false);
   }
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   document.querySelectorAll('.scrim').forEach(s => {
@@ -2200,6 +2308,190 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     }catch(e){}
   }
 
+  /* ---------- スマート通知（いつか帳プラス）：近くに来たら・値下がり・公開日 ---------- */
+  // 判定と通知は端末の中（SmartPlugin.swift）。値下がりだけはサーバーが毎日確かめてプッシュ通知を送る
+  const SMART = NATIVE && !!Cloud;
+  const Smart = SMART ? Cap.registerPlugin('Smart') : null;
+  const K_WATCHED = 'itsuka-price-watched';   // { メモID: URL }：サーバーに値下がりの監視を置いたもの
+  const PLACE_CATS = ['行きたい', '食べたい'];
+  const isPlusNow = () => !!(Cloud && Cloud.isPlus());
+  const ymd = d => String(d || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, da) => `${y}/${+mo}/${+da}`);
+  const yenStr = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
+  const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  /** 自動入力の結果（smart）を、メモに持たせる geo / tracking にする */
+  function smartFrom(r){
+    const s = (r && r.smart) || {}, out = {};
+    if (s.place_query || s.geo) out.geo = { lat: s.geo ? s.geo.lat : null, lng: s.geo ? s.geo.lng : null, radius:500, notify:false, query: s.place_query || '' };
+    const t = s.tracking;
+    if (t && t.type === 'price' && t.price) out.tracking = { type:'price', targetValue:t.price, currentPrice:t.price, notify:true };
+    else if (t && t.type === 'release' && t.date) out.tracking = { type:'release', targetValue:t.date, notify:true };
+    return out;
+  }
+  function applySmart(it, s){
+    if (!s) return;
+    if (s.geo) it.geo = s.geo;
+    if (s.tracking) it.tracking = s.tracking;
+  }
+
+  // 編集シートの「スマート設定」（保存したときにメモへ入る）
+  let editSmart = { geo:null, tracking:null };
+  function paintEditSmart(){
+    const box = $('editSmart');
+    if (!SMART){ box.hidden = true; return; }
+    const g = editSmart.geo, t = editSmart.tracking, plus = isPlusNow();
+    const rows = [];
+    if (g || PLACE_CATS.includes(catOf(editCat).name)) rows.push(['geo', '📍', '近く（500m以内）に来たら通知', !!(g && g.notify)]);
+    if (t && t.type === 'price') rows.push(['price', '🏷', `値下がりしたら通知（現在: ${yenStr(t.currentPrice || t.targetValue)}）`, !!t.notify]);
+    if (t && t.type === 'release') rows.push(['release', '🎬', `公開日（${ymd(t.targetValue)}）に通知`, !!t.notify]);
+    box.hidden = !rows.length;
+    box.innerHTML = rows.map(([k, ic, label, on]) =>
+      `<div class="smartRow"><span class="ic" aria-hidden="true">${ic}</span>
+        <span class="lb">${esc(label)}${plus ? '' : '<small>いつか帳プラス</small>'}</span>
+        <button type="button" class="sw2" data-smart="${k}" aria-pressed="${plus && on}" aria-label="${esc(label)}"></button></div>`).join('');
+  }
+  $('editSmart').addEventListener('click', e => {
+    const b = e.target.closest('[data-smart]'); if (!b) return;
+    if (!isPlusNow()) return openPlusPreview();
+    guard(() => toggleSmart(b.dataset.smart, b.getAttribute('aria-pressed') !== 'true'));
+  });
+  async function toggleSmart(kind, on){
+    const id = editingId;
+    if (kind === 'geo'){
+      if (on){
+        if (!(await askLocation()) || editingId !== id) return;
+        let g = editSmart.geo || { lat:null, lng:null, radius:500, notify:false, query:'' };
+        if (g.lat == null || g.lng == null){
+          const q = g.query || $('editText').value.trim();
+          const r = q ? await Smart.geocode({ query:q }) : null;
+          if (editingId !== id) return;
+          if (!r || !r.found) return toast('場所が見つかりませんでした。内容に店名とエリアを入れてお試しください', { undo:false, wide:true });
+          g = { ...g, lat:r.lat, lng:r.lng, query:q };
+          toast(`「${r.name || q}」の近くでお知らせします`, { undo:false });
+        }
+        editSmart.geo = { ...g, notify:true };
+      } else if (editSmart.geo) editSmart.geo = { ...editSmart.geo, notify:false };
+    } else {
+      if (!editSmart.tracking) return;
+      if (on && (!(await askNotify()) || editingId !== id)) return;
+      editSmart.tracking = { ...editSmart.tracking, notify:on };
+    }
+    haptic(); paintEditSmart();
+  }
+
+  // 許可。通知 → 位置情報（説明を見せてから iOS のダイアログ）の順
+  async function askNotify(){
+    const p = await Smart.permissions();
+    if (p.notify === 'granted') return true;
+    if (p.notify === 'denied'){
+      toast('通知がオフになっています。「設定」アプリ → いつか帳 → 通知 からオンにしてください', { undo:false, wide:true, ms:7000 });
+      return false;
+    }
+    return !!(await Smart.requestNotify()).granted;
+  }
+  let locResolve = null;
+  function explainLocation(){
+    $('locAskScrim').classList.add('open');
+    return new Promise(res => { locResolve = res; });
+  }
+  function endLocAsk(v){ $('locAskScrim').classList.remove('open'); const r = locResolve; locResolve = null; if (r) r(v); }
+  $('locAskYes').addEventListener('click', () => endLocAsk(true));
+  $('locAskNo').addEventListener('click', () => endLocAsk(false));
+  async function askLocation(){
+    if (!(await askNotify())) return false;
+    const p = await Smart.permissions();
+    if (p.location === 'always') return true;
+    if (p.location === 'denied'){
+      toast('位置情報がオフになっています。「設定」アプリ → いつか帳 → 位置情報 を「常に」にしてください', { undo:false, wide:true, ms:7000 });
+      return false;
+    }
+    if (!(await explainLocation())) return false;
+    const r = await Smart.requestLocation();
+    if (r.location === 'always') return true;
+    toast(r.location === 'whenInUse'
+      ? 'アプリを閉じているときも知らせるには、「設定」アプリ → いつか帳 → 位置情報 を「常に」にしてください'
+      : '位置情報が許可されませんでした', { undo:false, wide:true, ms:7000 });
+    return false;
+  }
+
+  // プラスのプレビュー（ロックではなく、実際の抽出例を見せる）
+  function openPlusPreview(){ $('plusPrevScrim').classList.add('open'); }
+  document.addEventListener('click', e => { if (e.target.closest('[data-plus-preview]')) openPlusPreview(); });
+  $('plusPrevGo').addEventListener('click', () => { closeAll(); openPlus(); });
+
+  // 端末の通知の予約・リージョン監視・サーバーの値下がり監視を、全部の帳のメモから組み立て直す
+  let smartTimer = null;
+  function scheduleSmartSync(){
+    if (!SMART) return;
+    clearTimeout(smartTimer);
+    smartTimer = setTimeout(() => smartSync().catch(e => console.warn('smart', e)), 800);
+  }
+  function allBooks(){
+    const out = [{ nb:'personal', items: nb === 'personal' ? items : store.get(KEY, []),
+      cats: (nb === 'personal' ? cats : store.get(KEY+':cats', null)) || DEFAULT_CATS }];
+    for (const n of Cloud.notebooks().filter(x => x.status === 'active')){
+      const d = n.id === nb ? { items, cats } : Cloud.load(n.id);
+      out.push({ nb:n.id, items: d.items || [], cats: d.cats && d.cats.length ? d.cats : DEFAULT_CATS });
+    }
+    return out;
+  }
+  async function smartSync(){
+    const plus = isPlusNow(), today = localToday();
+    const spots = [], releases = [], prices = [];
+    if (plus) for (const b of allBooks()) for (const it of b.items){
+      if (!it || it.done) continue;
+      const cname = (b.cats.find(c => c.id === it.cat) || {}).name || '行きたい';
+      const g = it.geo, t = it.tracking;
+      if (g && g.notify && g.lat != null && g.lng != null)
+        spots.push({ id:it.id, nb:b.nb, title:it.text, category:cname, lat:+g.lat, lng:+g.lng, created:it.created || 0 });
+      if (t && t.notify && t.type === 'release' && String(t.targetValue) >= today)
+        releases.push({ id:it.id, nb:b.nb, title:it.text, date:String(t.targetValue) });
+      if (t && t.notify && t.type === 'price' && it.url && +(t.currentPrice || t.targetValue) > 0)
+        prices.push({ id:it.id, nb:b.nb, title:it.text, url:it.url, price:+(t.currentPrice || t.targetValue) });
+    }
+    // iOS が同時に見張れるのは20か所まで。新しく登録したものから
+    spots.sort((a, b) => b.created - a.created);
+    await Smart.setSpots({ spots: spots.slice(0, 20) });
+    await Smart.setReleases({ releases });
+    await syncPriceWatchers(prices);
+  }
+  async function syncPriceWatchers(list){
+    if (!Cloud.online()) return;
+    const watched = store.get(K_WATCHED, {});
+    const want = new Map(list.map(w => [w.id, w]));
+    for (const id of Object.keys(watched)){
+      if (want.has(id)) continue;
+      try{ await Cloud.unwatchPrice(id); delete watched[id]; }catch(e){ console.warn('unwatch', e); }
+    }
+    const add = list.filter(w => watched[w.id] !== w.url);
+    if (add.length && (await Smart.permissions()).notify === 'granted'){
+      let token = null;
+      try{ token = (await Smart.pushToken()).token; }catch(e){ console.warn('push token', e); }
+      if (token) for (const w of add){
+        try{ if (await Cloud.watchPrice({ ...w, token })) watched[w.id] = w.url; }catch(e){ console.warn('watch', e); }
+      }
+    }
+    try{ store.set(K_WATCHED, watched); }catch(e){}
+  }
+
+  // 通知をタップして開いたとき：その帳に切り替えて、メモの編集シートを開く
+  async function handleOpened(){
+    if (!SMART) return;
+    const r = await Smart.takeOpened().catch(() => null);
+    if (!r || !r.found) return;
+    if (r.nb !== nb){
+      if (r.nb !== 'personal' && !Cloud.notebooks().some(n => n.id === r.nb && n.status === 'active')) return;
+      switchNotebook(r.nb);
+    }
+    // 共有帳は中身が届くまで少し待つ
+    const tryOpen = n => {
+      if (items.some(x => x.id === r.id)){ closeAll(); openEdit(r.id); }
+      else if (n > 0) setTimeout(() => tryOpen(n - 1), 500);
+    };
+    tryOpen(8);
+  }
+  if (SMART) Smart.addListener('opened', () => handleOpened());
+
   /* ---------- 共有帳の手綱 ---------- */
   if (Cloud){
     Cloud.init({
@@ -2208,13 +2500,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
         if (!shared()) return;
         const d = Cloud.load(nb);
         items = d.items; if (d.cats.length) cats = d.cats;
-        normalize(); render();
+        normalize(); render(); refreshIntakeCats();
       },
-      refreshChrome(){ renderHeader(); },
+      refreshChrome(){ renderHeader(); scheduleSmartSync(); },
       syncChanged(){ renderHeader(); paintAllAi(); },
       aiChanged(){ paintAllAi(); },
     });
     if (shared()) Cloud.open(nb);
+    handleOpened(); scheduleSmartSync();
   }
   // 作成者に届いた参加申請を知らせる（アプリ内）
   function noticePending(){
@@ -2238,7 +2531,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     $('recvBtn').hidden = true;       // 共有シートが標準で使えるので、ショートカットの設定案内は出さない
     P.App.addListener('appStateChange', st => {
       if (!st.isActive) return;
-      takeInbox(); fitText();
+      takeInbox(); fitText(); handleOpened(); scheduleSmartSync();
       if (Cloud) Cloud.resume().then(noticePending).catch(() => {});
     });
     P.App.addListener('appUrlOpen', e => handleUrl(e && e.url));

@@ -172,6 +172,31 @@
     // 更新や別の端末での購入はアプリの外で起きる。届いたら検証して反映する
     Store.addListener('transaction', ({ jws }) => { if (me) verify([jws]).then(() => api && api.refreshChrome()).catch(() => {}); });
 
+    /* ---------------- 値下がりの監視（いつか帳プラス） ---------------- */
+    // 監視を ON にした商品の URL と価格だけをサーバーに置く。毎日サーバーが確かめて、下がったらプッシュ通知を送る
+    async function watchPrice(w) {
+      await client();
+      if (!me || anon) return false;
+      const row = {
+        user_id: me, item_local_id: w.id, notebook_id: w.nb || 'personal', title: String(w.title || '').slice(0, 120),
+        url: w.url, initial_price: w.price, last_price: w.price, device_token: w.token, is_active: true,
+        fail_count: 0, updated_at: new Date().toISOString(),
+      };
+      // すでにあるときは最初の価格を残す（下がったかどうかは last_price と比べる）
+      const { data: old } = await sb.from('price_watchers').select('initial_price').eq('item_local_id', w.id).maybeSingle();
+      if (old) delete row.initial_price;
+      const { error } = await sb.from('price_watchers').upsert(row, { onConflict: 'user_id,item_local_id' });
+      if (error) throw error;
+      return true;
+    }
+    async function unwatchPrice(id) {
+      await client();
+      if (!me || anon) return;
+      const { error } = await sb.from('price_watchers').update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('item_local_id', id);
+      if (error) throw error;
+    }
+
     /* ---------------- AI自動入力（画像認識・URL自動取得） ---------------- */
     // 月の枠はサーバー（profiles.ai_usage_count）が持つ。端末には表示用の写しを置く。
     // ログインしていない人は、初めて使うときに匿名ログインで端末用のアカウントを作る（Sign in with Apple は要らない）。
@@ -334,6 +359,7 @@
       id: it.id, notebook_id: nb, category_id: it.cat, text: it.text || '', url: it.url || '', note: it.note || '',
       done: !!it.done, done_at: it.doneAt || null, created: it.created,
       photos: (it.photos || []).map(p => ({ id: p, by: (it.photoBy && it.photoBy[p]) || me })),
+      geo: it.geo || null, tracking: it.tracking || null,
     });
     const catRowOf = (nb, c, i) => ({ id: c.id, notebook_id: nb, name: c.name, color: c.color, hint: c.hint || null, sort_order: i });
     const reviewKey = it => JSON.stringify([it.rating || 0, it.review || '']);
@@ -352,7 +378,7 @@
         if (prev && prev.deleted) enqueue({ t: 'restore', nb, id: it.id });
         const isNew = !prev || prev.deleted || !prev.row;
         // 変えた項目だけを送る（同じメモの別の項目をほかの人が同時に直しても消さない）
-        const fields = isNew ? null : Object.keys(row).filter(k => JSON.stringify(row[k]) !== JSON.stringify(prev.row[k]));
+        const fields = isNew ? null : Object.keys(row).filter(k => JSON.stringify(row[k] ?? null) !== JSON.stringify(prev.row[k] ?? null));
         if (isNew || fields.length) {
           // 写真の本体を先に送る
           const had = new Set(base.photos[it.id] || []);
@@ -540,6 +566,7 @@
           ...old, id: r.id, cat: r.category_id, text: r.text, url: r.url, note: r.note,
           photos: (r.photos || []).map(p => p.id), photoBy: Object.fromEntries((r.photos || []).map(p => [p.id, p.by])),
           done: r.done, doneAt: r.done_at, created: r.created, author: r.author_id,
+          geo: r.geo || null, tracking: r.tracking || null,
         };
         byId.set(r.id, it);
         fresh.base.items[r.id] = { row: rowOf(nb, it) };
@@ -645,6 +672,8 @@
       isPlus, products, purchase, restore, manage,
       // AI自動入力
       analyze, aiQuota, refreshAiQuota,
+      // スマート通知
+      watchPrice, unwatchPrice,
       // 帳
       notebooks, refreshNotebooks, info, isOwner, createNotebook, renameNotebook, inviteLink, join, tokenOf,
       listMembers, members: () => members, decide, removeMember, leave, deleteNotebook,

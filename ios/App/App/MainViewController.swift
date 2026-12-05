@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 class MainViewController: CAPBridgeViewController {
     /// index.html の --bg と同じ色。起動直後やスクロールの端で白が見えないようにする
@@ -10,10 +11,13 @@ class MainViewController: CAPBridgeViewController {
     }
 
     override func capacitorDidLoad() {
-        // アプリ内に置いた独自プラグイン（共有シートの受け取り口・Sign in with Apple・課金）
+        // アプリ内に置いた独自プラグイン（共有シートの受け取り口・Sign in with Apple・課金・スマート通知）
         bridge?.registerPluginInstance(ShareInboxPlugin())
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(StorePlugin())
+        bridge?.registerPluginInstance(SmartPlugin())
+        // 通知の受け手はスマート通知にそろえる（Capacitor が自分の受け手に差し替えることがあるため、あとから付け直す）
+        UNUserNotificationCenter.current().delegate = SmartCenter.shared
 
         view.backgroundColor = Self.pageBackground
         webView?.isOpaque = false

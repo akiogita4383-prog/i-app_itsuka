@@ -124,6 +124,14 @@ export type PageInfo = {
   image: string;
   facts: string[]; // 構造化データの要点（住所・価格・公開日など）
   kind: string; // 構造化データの種類（Restaurant, Product, Movie など）
+  // 以下はプラスの高精度抽出と通知に使う（取れたものだけ）
+  name: string; // 構造化データの名前（店名・商品名・作品名）
+  address: string;
+  hours: string; // 営業時間
+  price: number | null; // 現在価格（円）
+  availability: string; // 在庫（「在庫あり」「在庫なし」など）
+  release: string; // 公開日・発売日・開催日（YYYY-MM-DD）
+  geo: { lat: number; lng: number } | null;
 };
 
 export async function readPage(start: URL): Promise<PageInfo> {
@@ -155,6 +163,7 @@ export async function readPage(start: URL): Promise<PageInfo> {
 
   const facts: string[] = [];
   let ldImage = "";
+  const extra = { name: "", address: "", hours: "", price: null as number | null, availability: "", release: "", geo: null as { lat: number; lng: number } | null };
   if (main) {
     const s = (v: unknown): string => {
       if (v == null) return "";
@@ -185,6 +194,19 @@ export async function readPage(start: URL): Promise<PageInfo> {
     add("開催日", main.startDate);
     add("公開日", main.datePublished);
     add("電話", main.telephone);
+    extra.name = tidy(typeof main.name === "string" ? main.name : "", 120);
+    extra.address = s(main.address);
+    extra.hours = hoursOf(main.openingHours ?? main.openingHoursSpecification);
+    if (offers) {
+      extra.price = yen(offers.price ?? offers.lowPrice, offers.priceCurrency);
+      extra.availability = stockOf(offers.availability);
+    }
+    extra.release = isoDate(main.releaseDate ?? main.startDate ?? main.datePublished ?? main.dateCreated);
+    const g = main.geo as Record<string, unknown> | undefined;
+    const lat = Number(g?.latitude), lng = Number(g?.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng)) {
+      extra.geo = { lat, lng };
+    }
     const img = [main.image].flat()[0] as unknown;
     ldImage = typeof img === "string" ? img : img && typeof img === "object" ? String((img as Record<string, unknown>).url ?? "") : "";
   }
@@ -206,7 +228,47 @@ export async function readPage(start: URL): Promise<PageInfo> {
     image: abs(meta["og:image:secure_url"] || meta["og:image"] || meta["twitter:image"] || meta["twitter:image:src"] || ldImage || ""),
     facts: facts.slice(0, 6),
     kind: main ? typeOf(main)[0] : "",
+    ...extra,
+    // 構造化データに価格が無いサイトは OGP の商品価格を使う
+    price: extra.price ?? yen(meta["product:price:amount"] ?? meta["og:price:amount"], meta["product:price:currency"] ?? meta["og:price:currency"]),
   };
+}
+
+/** 円の価格だけを数にする（他の通貨・0円・読めないものは null） */
+function yen(v: unknown, currency: unknown): number | null {
+  const cur = String(currency ?? "").toUpperCase();
+  if (cur && cur !== "JPY") return null;
+  const n = Math.round(Number(String(v ?? "").replace(/[,，円¥￥\s]/g, "")));
+  return Number.isFinite(n) && n > 0 && n < 100_000_000 ? n : null;
+}
+function stockOf(v: unknown): string {
+  const t = String(v ?? "");
+  if (/InStock|LimitedAvailability|OnlineOnly/i.test(t)) return "在庫あり";
+  if (/OutOfStock|SoldOut|Discontinued/i.test(t)) return "在庫なし";
+  if (/PreOrder|PreSale/i.test(t)) return "予約受付中";
+  return "";
+}
+/** 2026-12-18、2026-12-18T00:00:00+09:00、2026/12/18 などを YYYY-MM-DD に */
+export function isoDate(v: unknown): string {
+  const m = String(v ?? "").match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+  if (!m) return "";
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+/** openingHours（"Mo-Fr 11:00-20:00" や配列）・openingHoursSpecification を短い1行に */
+function hoursOf(v: unknown): string {
+  const list = [v ?? []].flat().slice(0, 7);
+  const out: string[] = [];
+  for (const x of list) {
+    if (typeof x === "string") out.push(tidy(x, 60));
+    else if (x && typeof x === "object") {
+      const o = x as Record<string, unknown>;
+      const days = [o.dayOfWeek ?? []].flat().map((d) => String(d).replace(/^.*\//, "").slice(0, 3)).join(",");
+      if (o.opens && o.closes) out.push(`${days ? days + " " : ""}${String(o.opens).slice(0, 5)}-${String(o.closes).slice(0, 5)}`);
+    }
+  }
+  return out.filter(Boolean).join(" / ").slice(0, 120);
 }
 
 /* ---------------- AI を使わないときの整形 ---------------- */

@@ -7,6 +7,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // スマート通知：近くに来たとき（アプリが閉じていても iOS が起こす）と通知のタップを受けるため、起動直後に始める
+        SmartCenter.shared.start()
         // Override point for customization after application launch.
         return true
     }
@@ -31,6 +33,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationWillTerminate(_ application: UIApplication) {
         // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
+    }
+
+    // 値下がりの通知（プッシュ通知）の宛先
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+        SmartCenter.shared.tokenWaiter?(hex, nil)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        SmartCenter.shared.tokenWaiter?(nil, error.localizedDescription)
     }
 
     func application(_ application: UIApplication,
