@@ -277,6 +277,11 @@ code{background:var(--field);border-radius:6px;padding:1px 5px;font-size:12px}
 .dropSec{font-size:12px;color:var(--sub);margin:10px 6px 4px}
 .nbRow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:12px;padding:12px 10px;text-align:left;min-height:48px}
 .nbRow.on{background:var(--field)}
+/* 別の帳へ：移す／コピー */
+.seg{display:flex;gap:4px;background:var(--field);border-radius:12px;padding:4px;margin:4px 0 10px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 0;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button:disabled{opacity:.4}
 .nbRow:disabled{opacity:.55}
 .nbRow .nm{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nbRow small{font-weight:400;color:var(--sub);font-size:12px}
@@ -447,7 +452,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     </div>
 
     <p class="when" id="editWhen"></p>
-    <button class="linkBtn" id="moveBtn" type="button" hidden>別の帳に移す</button>
+    <button class="linkBtn" id="moveBtn" type="button" hidden>別の帳に移す・コピー</button>
     <div class="acts">
       <button class="del" id="delBtn">削除</button>
       <button class="cancel" data-close>閉じる</button>
@@ -720,8 +725,12 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
 <div class="scrim" id="moveScrim">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
     <button class="grab" type="button" aria-label="やめる" data-close></button>
-    <h2 id="moveTitle">別の帳に移す</h2>
-    <p class="help">写真と自分の評価・感想も一緒に移ります。</p>
+    <h2 id="moveTitle">別の帳へ</h2>
+    <div class="seg" id="moveMode" role="group" aria-label="移すかコピーするか">
+      <button type="button" data-mode="move">移す</button>
+      <button type="button" data-mode="copy">コピー</button>
+    </div>
+    <p class="help" id="moveHelp"></p>
     <div id="moveList"></div>
     <div class="acts"><button class="cancel" data-close>やめる</button></div>
   </div>
@@ -1628,7 +1637,8 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
       ${r.review ? `<p class="rev">${esc(r.review)}</p>` : ''}</div>`).join('');
     const canDel = !shared() || Cloud.canDelete(nb, it);
     $('delBtn').disabled = !canDel;
-    $('moveBtn').hidden = !canDel || !otherNotebooks().length;
+    editCanMove = canDel;
+    $('moveBtn').hidden = !otherNotebooks().length;
     paintEditCats(); paintUrl(); paintShelf(); paintRecord(); paintEditAi(); paintEditSmart();
     $('editScrim').classList.add('open');
     $('editScrim').querySelector('.sheet').scrollTop = 0;
@@ -1663,38 +1673,69 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
       `<button type="button" data-v="${v}" class="${v <= editRate ? 'on' : ''}" aria-label="${v}">★</button>`).join('');
   }
 
-  /* ---------- 別の帳に移す ---------- */
+  /* ---------- 別の帳に移す・コピー ---------- */
+  // 移すのはそのメモを消せる人だけ（共有帳では自分が書いたメモ・作成者）。コピーは誰でもできる
+  let editCanMove = true, moveMode = 'move';
+  function paintMoveMode(){
+    document.querySelectorAll('#moveMode [data-mode]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === moveMode));
+      b.disabled = b.dataset.mode === 'move' && !editCanMove;
+    });
+    $('moveHelp').textContent = moveMode === 'move'
+      ? '写真と自分の評価・感想も一緒に移ります。この帳からはなくなります。'
+      : '写真と自分の評価・感想も一緒にコピーします。この帳のメモはそのまま残ります。';
+  }
   $('moveBtn').addEventListener('click', () => {
+    moveMode = editCanMove ? 'move' : 'copy';
+    paintMoveMode();
     $('moveList').innerHTML = otherNotebooks().map(n =>
       `<button class="nbRow" data-to="${esc(n.id)}"><span>${n.id === 'personal' ? '📒' : '👥'}</span><span class="nm">${esc(n.name)}</span></button>`).join('');
     $('moveScrim').classList.add('open');
   });
+  $('moveMode').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]'); if (!b || b.disabled) return;
+    moveMode = b.dataset.mode; paintMoveMode();
+  });
   $('moveList').addEventListener('click', e => {
     const b = e.target.closest('[data-to]'); if (!b) return;
-    guard(() => moveItem(b.dataset.to));
+    guard(() => moveItem(b.dataset.to, moveMode === 'copy'));
   });
-  async function moveItem(to){
+  async function moveItem(to, copy){
+    if (!copy && !editCanMove) return;
     const it = applyEdit(); if (!it) return;
     const target = otherNotebooks().find(n => n.id === to); if (!target) return;
-    // 写真は端末に揃えてから移す（共有帳の写真は取りにいく）
+    // 写真は端末に揃えてから（共有帳の写真は取りにいく）。コピーは写真も別のものとして持つ
     const photos = [];
-    for (const p of it.photos){ if (await photoBlob(p)) photos.push(p); }
+    for (const p of it.photos){
+      const b = await photoBlob(p, nb, it.id).catch(() => null);
+      if (!b) continue;
+      photos.push(copy ? await stash(b) : p);
+    }
     const moved = { id: to === 'personal' ? uid() : (crypto.randomUUID ? crypto.randomUUID() : uid()),
       text:it.text, url:it.url, note:it.note, photos, done:it.done, created:it.created, doneAt:it.doneAt,
       rating:it.rating, review:it.review, catName: catOf(it.cat).name };
+    // スマート通知の設定も一緒に（最後に通知した日時は端末ごとなので持っていかない）
+    if (it.geo) moved.geo = { ...it.geo };
+    if (it.tracking) moved.tracking = { ...it.tracking };
     if (to === 'personal'){
       const pItems = store.get(KEY, []), pCats = store.get(KEY+':cats', null) || DEFAULT_CATS;
       const c = pCats.find(x => x.name === moved.catName) || pCats[0];
       delete moved.catName;
       pItems.push({ ...moved, cat:c.id });
       store.set(KEY, pItems);
-    } else if (!Cloud.append(to, moved)){
-      // まだ一度も開いていない帳は、カテゴリが分からないので一度開いてもらう
-      return toast(`先に「${target.name}」を一度開いてください`, { undo:false });
+    } else {
+      // まだ開いたことのない共有帳は、カテゴリを取りにいってから入れる
+      if (!Cloud.load(to).cats.length){
+        if (!Cloud.online()) return toast('オフラインのため、まだ開いていない帳には入れられません', { undo:false });
+        await Cloud.pull(to).catch(e => console.warn('pull', e));
+      }
+      if (!Cloud.append(to, moved)) return toast(`「${target.name}」を読み込めませんでした。通信を確かめてください`, { undo:false });
     }
-    items = items.filter(x => x.id !== it.id);
-    saveItems(); closeAll(); render();
-    toast(`「${it.text.slice(0,12)}」を「${target.name}」に移しました`, { undo:false, act:{ label:'開く', fn:() => switchNotebook(to) } });
+    if (!copy){ items = items.filter(x => x.id !== it.id); saveItems(); }
+    else setTimeout(() => scheduleSmartSync());
+    closeAll(); render();
+    toast(`「${it.text.slice(0,12)}」を「${target.name}」に${copy ? 'コピー' : '移'}しました`,
+      { undo:false, act:{ label:'開く', fn:() => switchNotebook(to) } });
   }
 
   /* ---------- カテゴリ管理 ---------- */
