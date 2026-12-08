@@ -267,6 +267,7 @@ public class SmartPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "geocode", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pushToken", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeOpened", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
     ]
 
     private var center: SmartCenter { SmartCenter.shared }
@@ -369,6 +370,14 @@ public class SmartPlugin: CAPPlugin, CAPBridgedPlugin {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
                 if !done { done = true; call.reject("timeout") }
             }
+        }
+    }
+
+    /// iPhone の「設定」アプリの、いつか帳のページを開く（通知・位置情報の許可を変えるため）
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return call.resolve() }
+            UIApplication.shared.open(url) { _ in call.resolve() }
         }
     }
 
