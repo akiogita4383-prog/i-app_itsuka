@@ -268,6 +268,7 @@ public class SmartPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pushToken", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeOpened", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
     ]
 
     private var center: SmartCenter { SmartCenter.shared }
@@ -378,6 +379,22 @@ public class SmartPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             guard let url = URL(string: UIApplication.openSettingsURLString) else { return call.resolve() }
             UIApplication.shared.open(url) { _ in call.resolve() }
+        }
+    }
+
+    /// 表示（theme: auto / light / dark）。アプリ全体（ステータスバー・画面の端・共有シートなど）の見た目をそろえる
+    @objc func setTheme(_ call: CAPPluginCall) {
+        let style: UIUserInterfaceStyle
+        switch call.getString("theme") {
+        case "light": style = .light
+        case "dark": style = .dark
+        default: style = .unspecified
+        }
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes {
+                (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+            }
+            call.resolve()
         }
     }
 

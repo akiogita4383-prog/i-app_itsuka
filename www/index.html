@@ -18,6 +18,8 @@
 // iOSアプリ（Capacitor）か、Web版（GitHub Pages）か。同じ index.html を両方で使う
 window.ITSUKA_NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 document.documentElement.classList.add(ITSUKA_NATIVE ? 'native' : 'web');
+// 表示（自動・ライト・ダーク）。最初の描画の前に当てて、一瞬だけ違う色になるのを防ぐ
+try{ const t = JSON.parse(localStorage.getItem('itsuka-theme') || '"auto"'); if (t === 'light' || t === 'dark'){ document.documentElement.dataset.theme = t; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = t === 'dark' ? '#1C1915' : '#F7F1E8'); } }catch(e){}
 // 個人用の帳は通信しない。Web版だけ Google Fonts を読む（アプリは端末の丸ゴシックを使う）
 if (!ITSUKA_NATIVE) {
   document.write('<link rel="preconnect" href="https://fonts.googleapis.com">' +
@@ -41,6 +43,9 @@ if (!ITSUKA_NATIVE) {
 }
 :root[data-theme="dark"]{ --bg:#1C1915; --bg2:#221E1A; --paper:#2A2621; --ink:#F3EEE6; --sub:#A99F92; --line:#3B362F; --field:#332E28;
   --linkc:#8FC0EF; --gold:#F3C94B; --soft-mix:26%; --shadow:0 2px 10px rgba(0,0,0,.35); --shadow-up:0 -6px 24px rgba(0,0,0,.4); }
+:root{color-scheme:light dark}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
 *,*::before,*::after{box-sizing:inherit}
 html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;min-height:100%;background:var(--bg) linear-gradient(170deg,var(--bg2),var(--bg) 40%) fixed;color:var(--ink);
@@ -580,6 +585,14 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <button class="grab" type="button" aria-label="閉じる" data-close></button>
     <h2 id="setTitle">設定</h2>
+    <div class="setRow" style="border-bottom:0;padding-bottom:0;min-height:0">
+      <span class="lb">表示<small>「自動」は iPhone のライト／ダークの設定に合わせます</small></span>
+    </div>
+    <div class="seg" id="setTheme" role="group" aria-label="表示">
+      <button type="button" data-theme="auto">自動</button>
+      <button type="button" data-theme="light">ライト</button>
+      <button type="button" data-theme="dark">ダーク</button>
+    </div>
     <div id="setAccount" hidden>
       <div class="setRow">
         <span class="lb">表示名<small>共有帳でほかのメンバーに見える名前</small></span>
@@ -1214,13 +1227,16 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
       : view === 'album' ? 'まだありません。丸いボタンを押すと、やったこととしてここに残ります'
       : filter === 'all' ? '下の欄に書いて追加。思いついたらすぐどうぞ' : `「${catOf(filter).name}」はまだありません`;
 
+    // やったことへの入口は、選んでいるカテゴリにやったことがあるときだけ出す（そのカテゴリの件数）
     const btn = $('albumBtn');
-    btn.hidden = view === 'album' || !done.length;
+    const doneHere = filter === 'all' ? done : done.filter(it => it.cat === filter);
+    btn.hidden = view === 'album' || !doneHere.length;
     if (!btn.hidden){
-      const withRev = done.filter(it => it.rating || it.review || (it.reviews && it.reviews.length)).length;
-      $('albumLead').textContent = `🎉 やったこと（${done.length}件）`;
+      const withRev = doneHere.filter(it => it.rating || it.review || (it.reviews && it.reviews.length)).length;
+      $('albumLead').textContent = filter === 'all'
+        ? `🎉 やったこと（${doneHere.length}件）` : `🎉 「${catOf(filter).name}」でやったこと（${doneHere.length}件）`;
       $('albumSub').textContent = withRev ? `感想あり：${withRev}件` : '感想や写真を残せます';
-      const minis = done.filter(it => it.photos[0]).sort((a,b) => (b.doneAt||0) - (a.doneAt||0)).slice(0, 3);
+      const minis = doneHere.filter(it => it.photos[0]).sort((a,b) => (b.doneAt||0) - (a.doneAt||0)).slice(0, 3);
       $('albumMini').innerHTML = minis.map(it => `<img data-pid="${esc(it.photos[0])}" alt="">`).join('');
     }
 
@@ -1480,6 +1496,27 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
   $('nameSkip').addEventListener('click', () => endName(''));
 
   /* ---------- 設定 ---------- */
+  /* ---------- 表示（自動・ライト・ダーク） ---------- */
+  const K_THEME = 'itsuka-theme';
+  const themeNow = () => { const t = store.get(K_THEME, 'auto'); return t === 'light' || t === 'dark' ? t : 'auto'; };
+  function applyTheme(t){
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content =
+      t === 'dark' ? '#1C1915' : t === 'light' ? '#F7F1E8' : (m.media.includes('dark') ? '#1C1915' : '#F7F1E8'));
+    // アプリはステータスバー・画面の端・iPhone の共有シートなども同じ見た目にそろえる
+    if (NATIVE) Cap.registerPlugin('Smart').setTheme({ theme:t }).catch(() => {});
+  }
+  function paintTheme(){
+    const t = themeNow();
+    document.querySelectorAll('#setTheme [data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+  }
+  $('setTheme').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    try{ store.set(K_THEME, b.dataset.theme); }catch(err){}
+    applyTheme(b.dataset.theme); paintTheme(); haptic();
+  });
+  if (NATIVE && themeNow() !== 'auto') applyTheme(themeNow());
+
   async function openSettings(){
     $('setTerms').href = CFG.termsUrl || '#'; $('setPrivacy').href = CFG.privacyUrl || '#';
     $('setAffRow').hidden = !affConfigured;
@@ -1489,6 +1526,7 @@ html.native img,html.native a{-webkit-touch-callout:none;-webkit-user-drag:none}
     if (AI){ $('setAiAuto').setAttribute('aria-pressed', aiAuto() ? 'true' : 'false'); paintSetAi(); Cloud.refreshAiQuota().then(paintSetAi, () => {}); }
     if (Cloud) $('setWifi').setAttribute('aria-pressed', Cloud.wifiOnly() ? 'true' : 'false');
     $('setSmart').hidden = !SMART;
+    paintTheme();
     paintSetSmart();
     $('setScrim').classList.add('open');
     const signed = Cloud ? await Cloud.signedIn().catch(() => false) : false;
