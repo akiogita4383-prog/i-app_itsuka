@@ -35,7 +35,8 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 let list = try await Product.products(for: ids)
-                call.resolve(["products": list.map { p -> [String: Any] in
+                var out: [[String: Any]] = []
+                for p in list {
                     var o: [String: Any] = [
                         "id": p.id, "title": p.displayName, "description": p.description,
                         "price": p.displayPrice,
@@ -43,9 +44,15 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
                     if let s = p.subscription {
                         o["unit"] = Self.unit(s.subscriptionPeriod.unit)
                         o["value"] = s.subscriptionPeriod.value
+                        // 無料お試し（App Store Connect の「お試しオファー」）。使える人（まだ使っていない人）にだけ返す
+                        if let intro = s.introductoryOffer, intro.paymentMode == .freeTrial,
+                           await s.isEligibleForIntroOffer {
+                            o["trial"] = ["unit": Self.unit(intro.period.unit), "value": intro.period.value]
+                        }
                     }
-                    return o
-                }])
+                    out.append(o)
+                }
+                call.resolve(["products": out])
             } catch {
                 call.reject(error.localizedDescription)
             }
