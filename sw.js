@@ -1,6 +1,6 @@
 // いつか帳 Service Worker
 // 更新を配信するときは VERSION の数字を上げてください
-const VERSION = 'itsuka-v8';
+const VERSION = 'itsuka-v9';
 const SHELL = [
   './',
   './index.html',
